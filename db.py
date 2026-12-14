@@ -1,4 +1,4 @@
-import logging, os, sqlite3
+import logging, os, sqlite3, time
 from contextlib import contextmanager
 from datetime import datetime, timezone
 import config
@@ -113,7 +113,6 @@ def init():
     c = sqlite3.connect(config.DB_PATH, timeout=30, isolation_level=None)
     c.row_factory = sqlite3.Row
     try:
-        c.execute("PRAGMA journal_mode=WAL")   # persiste en el fichero; fuera de la transacción
         c.execute("BEGIN IMMEDIATE")
         version = c.execute("PRAGMA user_version").fetchone()[0]
         if version > SCHEMA_VERSION:
@@ -132,10 +131,28 @@ def init():
         raise
     finally:
         c.close()
+    _wal()
     try:   # contiene ubicaciones: solo para el usuario que ejecuta MiEV3
         os.chmod(config.DB_PATH, 0o600)
     except OSError as e:
         logging.warning("No se pudieron ajustar los permisos de %s: %s", config.DB_PATH, e)
+
+def _wal(tries: int = 20, wait_s: float = 0.5) -> bool:
+    """Pasa la base a WAL (se queda guardado en el fichero). Si otro proceso la está usando, SQLite
+    devuelve el modo de antes sin error, o «database is locked» si está escribiendo. Pasaba al arrancar API y colector a la vez, así que
+    se reintenta."""
+    for _ in range(tries):
+        c = sqlite3.connect(config.DB_PATH, timeout=15, isolation_level=None)
+        try:
+            if c.execute("PRAGMA journal_mode=WAL").fetchone()[0] == "wal":
+                return True
+        except sqlite3.OperationalError:   # «database is locked» si el otro está escribiendo
+            pass
+        finally:
+            c.close()
+        time.sleep(wait_s)
+    logging.warning("No se pudo pasar la base de datos a WAL; sigue funcionando, con más esperas")
+    return False
 
 def get_state(k, default=None):
     with conn() as c:

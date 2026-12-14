@@ -129,3 +129,18 @@ def test_base_de_datos_en_wal(tmp_path, monkeypatch):
         assert c.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
     db.set_states({"a": 1, "b": "x"})
     assert (db.get_state("a"), db.get_state("b")) == ("1", "x")
+
+
+def test_wal_espera_a_que_otro_proceso_suelte_la_base(tmp_path, monkeypatch):
+    """Con otra conexión escribiendo, PRAGMA journal_mode=WAL devuelve el modo de antes sin error
+    (pasó en lab al arrancar API y colector a la vez): _wal reintenta hasta lograrlo."""
+    import sqlite3, threading, time, config, db
+    monkeypatch.setattr(config, "DB_PATH", str(tmp_path / "r.db"))
+    otro = sqlite3.connect(config.DB_PATH, isolation_level=None, check_same_thread=False)
+    otro.execute("CREATE TABLE x (a)")
+    otro.execute("BEGIN IMMEDIATE")
+    otro.execute("INSERT INTO x VALUES (1)")
+    threading.Timer(0.3, lambda: otro.execute("COMMIT")).start()
+    assert db._wal(tries=20, wait_s=0.1)
+    otro.close()
+    assert sqlite3.connect(config.DB_PATH).execute("PRAGMA journal_mode").fetchone()[0] == "wal"
