@@ -1,5 +1,23 @@
 # Cambios
 
+## 0.5.2-beta (2026-12-14)
+
+Arreglos de la auditoría del 14-12.
+
+- **Viajes:** ya no se pierde un día si la nube del coche falla a las 23:45 (antes el día quedaba
+  marcado como hecho y vacío). Además, a las 00:15 se repasa el día anterior: recoge los viajes
+  de después de las 23:45.
+- **Control de carga:** si quitas la casa o Home Assistant en Ajustes con la carga en pausa, se
+  reanuda (antes se quedaba en pausa y la carga no se cerraba nunca).
+- **Base de datos en modo WAL** y 15 s de espera: colector, bot y panel escriben a la vez sin
+  «database is locked». Un fallo en los viajes ya no tumba el colector (cada reinicio es un login).
+- La carga en curso se guarda de una vez: un corte en mal momento no la deja sin poder cerrarse.
+- **Seguridad:** tras una contraseña equivocada el panel espera 1 s (como mucho un intento
+  fallido por segundo en total; sin bloqueo, que tras un proxy dejaría fuera al dueño).
+- **Privacidad:** nuevo ajuste **Guardar ubicaciones** (días; 0 = siempre, por defecto): pasado
+  ese tiempo se borra dónde estaba el coche, una vez al día.
+- CI: `pip-audit` de las dependencias en cada cambio.
+
 ## 0.5.1-beta (2026-12-14)
 
 - **Telegram desde ⚙ Ajustes:** token del bot, tu chat_id y «Contestar a comandos», sin tocar

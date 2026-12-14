@@ -1,5 +1,5 @@
 """API + panel web. Protegido con usuario/contraseña (incluye ubicación del coche)."""
-import json, logging, math, re, secrets
+import json, logging, math, re, secrets, threading, time
 from pathlib import Path
 from datetime import date, datetime, timedelta, timezone
 from typing import Literal
@@ -45,12 +45,21 @@ def portal_ok(received: str | None) -> bool:
     expected = config.PORTAL_TOKEN
     return bool(expected and len(expected) >= 32 and received and _same(received, expected))
 
+# Contraseña equivocada: espera FAIL_DELAY_S con un cerrojo común, así hay como mucho un intento
+# fallido por segundo en total (adivinarla por fuerza bruta deja de ser viable). Sin bloqueo por
+# IP: tras un proxy todas las peticiones llegan de la misma y se bloquearía al dueño.
+FAIL_DELAY_S = 1.0
+_fail_lock = threading.Lock()
+
 def auth(request: Request, cred: HTTPBasicCredentials | None = Depends(security)):
     if portal_ok(request.headers.get("X-Portal-Token")):
         return
     ok = cred is not None and config.secret_ok(config.DASH_PASS, config.DASH_PASS_MIN) and \
          _same(cred.username, config.DASH_USER) and _same(cred.password, config.DASH_PASS)
     if not ok:
+        if cred is not None:   # sin credenciales es la primera visita del navegador: sin espera
+            with _fail_lock:
+                time.sleep(FAIL_DELAY_S)
         raise HTTPException(401, headers={"WWW-Authenticate": "Basic"})
 
 @app.get("/", dependencies=[Depends(auth)])

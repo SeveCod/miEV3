@@ -276,3 +276,41 @@ def test_hay_canal_de_avisos(monkeypatch):
     assert not notify.has_channel()
     monkeypatch.setattr(config, "NOTIFY_URL", "https://example.invalid/hook")
     assert notify.has_channel()
+
+
+def test_contrasena_equivocada_espera(tmp_path, monkeypatch):
+    """Un intento fallido por segundo como mucho (fuerza bruta inviable); sin credenciales, sin espera."""
+    import config, db
+    monkeypatch.setattr(config, "DB_PATH", str(tmp_path / "t.db"))
+    monkeypatch.setattr(config, "DASH_USER", "admin")
+    monkeypatch.setattr(config, "DASH_PASS", "test-pass")
+    db.init()
+    import api
+    from fastapi.testclient import TestClient
+    esperas = []
+    monkeypatch.setattr(api.time, "sleep", esperas.append)
+    c = TestClient(api.app)
+    assert c.get("/api/status").status_code == 401 and esperas == []
+    assert c.get("/api/status", auth=("admin", "mala")).status_code == 401
+    assert esperas == [api.FAIL_DELAY_S]
+    assert c.get("/api/status", auth=("admin", "test-pass")).status_code == 200 and len(esperas) == 1
+
+
+def test_borra_ubicaciones_antiguas(tmp_path, monkeypatch):
+    import config, db, main
+    from datetime import datetime, timedelta, timezone
+    monkeypatch.setattr(config, "DB_PATH", str(tmp_path / "t.db"))
+    db.init()
+    old = (datetime.now(timezone.utc) - timedelta(days=40)).isoformat(timespec="seconds")
+    new = (datetime.now(timezone.utc) - timedelta(days=5)).isoformat(timespec="seconds")
+    with db.conn() as c:
+        c.executemany("INSERT INTO kia_snapshots (ts,soc,lat,lon) VALUES (?,?,?,?)",
+                      [(old, 50, 40.1, -3.1), (new, 60, 40.2, -3.2)])
+    monkeypatch.setattr(config, "LOCATION_RETENTION_DAYS", 0)
+    assert main.purge_locations() == 0                      # 0 = no borrar nunca
+    monkeypatch.setattr(config, "LOCATION_RETENTION_DAYS", 30)
+    assert main.purge_locations() == 1
+    assert main.purge_locations() == 0                      # una vez al día
+    with db.conn() as c:
+        rows = c.execute("SELECT soc, lat, lon FROM kia_snapshots ORDER BY ts").fetchall()
+    assert [tuple(r) for r in rows] == [(50, None, None), (60, 40.2, -3.2)]   # el SoC se queda

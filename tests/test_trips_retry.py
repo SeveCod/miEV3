@@ -60,3 +60,43 @@ def test_el_dia_siguiente_vuelve_a_tener_intentos(env):
     _noche(main, "2026-10-24")
     _noche(main, "2026-10-25")
     assert llamadas == ["20261024"] * 3 + ["20261025"] * 3
+
+
+def test_repaso_del_dia_anterior_a_las_0015(env):
+    """Anoche Kia falló tres veces: a las 00:15 se repasa el día anterior (y recoge también los
+    viajes de después de las 23:45)."""
+    main, db, llamadas, mp = env
+    estado = {"cae": True}
+    def save(day):
+        llamadas.append(day)
+        if estado["cae"]:
+            raise RuntimeError("x")
+    mp.setattr(main, "save_trips", save)
+    _noche(main, "2026-10-24")
+    estado["cae"] = False
+    for m in range(0, 40):
+        main.trips_tick(datetime.fromisoformat(f"2026-10-25T00:{m:02d}:00"))
+    assert llamadas == ["20261024"] * 4 and db.get_state("trips_prev_day") == "20261024"
+
+
+def test_el_repaso_se_hace_aunque_anoche_fuera_bien(env):
+    main, db, llamadas, mp = env
+    mp.setattr(main, "save_trips", lambda day: llamadas.append(day))
+    _noche(main, "2026-10-24")
+    for m in range(0, 40):
+        main.trips_tick(datetime.fromisoformat(f"2026-10-25T00:{m:02d}:00"))
+    assert llamadas == ["20261024", "20261024"]
+
+
+def test_un_fallo_de_kia_en_viajes_no_se_traga(monkeypatch):
+    """Antes day_trips devolvía [] y el día quedaba marcado como hecho y vacío."""
+    from collectors import kia
+    class VM:
+        def update_day_trip_info(self, vid, day):
+            raise RuntimeError("Kia 503")
+    class V:
+        id = "x"
+    monkeypatch.setattr(kia, "_manager", lambda: VM())
+    monkeypatch.setattr(kia, "_vehicle", lambda vm: V())
+    with pytest.raises(RuntimeError):
+        kia.day_trips("20261024")

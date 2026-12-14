@@ -127,11 +127,8 @@ def day_trips(yyyymmdd: str) -> list:
     """Viajes de un día (distancia, tiempos, velocidades). Kia UE no da la ruta dibujada."""
     vm = _manager()
     v = _vehicle(vm)
-    try:
-        vm.update_day_trip_info(v.id, yyyymmdd)
-    except Exception as e:
-        logging.warning("Sin info de viajes %s: %s", yyyymmdd, e)
-        return []
+    # Un fallo sube al colector, que reintenta: antes se devolvía [] y el día quedaba hecho y vacío
+    vm.update_day_trip_info(v.id, yyyymmdd)
     info = getattr(v, "day_trip_info", None)
     out = []
     for t in getattr(info, "trip_list", None) or []:

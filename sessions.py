@@ -141,20 +141,19 @@ def process(snap: dict):
         else:
             if pausa:
                 _cerrar_sesion()  # la pausa ya superaba el umbral: cierra la anterior
-            db.set_state("session_start_ts", ts)
-            db.set_state("session_start_soc", soc)
-            db.set_state("session_lat", "" if snap.get("lat") is None else snap["lat"])
-            db.set_state("session_lon", "" if snap.get("lon") is None else snap["lon"])
+            # Todo junto: una carga con inicio y sin % de inicio no se podría cerrar nunca
+            db.set_states({"session_start_ts": ts, "session_start_soc": soc,
+                           "session_lat": "" if snap.get("lat") is None else snap["lat"],
+                           "session_lon": "" if snap.get("lon") is None else snap["lon"]})
 
     elif prev_charging and not now_charging and db.get_state("session_start_ts"):
-        db.set_state("session_pause_ts", ts)
-        db.set_state("session_end_soc", soc)
         # Cómo quedó el coche al parar (para el motivo); con DC cuenta el límite de DC
         rapida = (_num(db.get_state("session_last_kw")) or 0) > DC_MIN_KW
         limite = snap.get("charge_limit_dc" if rapida else "charge_limit_ac")
-        db.set_state("session_end_limit", "" if limite is None else limite)
-        db.set_state("session_end_plugged", "" if snap.get("plugged") is None
-                     else int(bool(snap["plugged"])))
+        db.set_states({"session_pause_ts": ts, "session_end_soc": soc,
+                       "session_end_limit": "" if limite is None else limite,
+                       "session_end_plugged": "" if snap.get("plugged") is None
+                       else int(bool(snap["plugged"]))})
 
     elif not now_charging and pausa and _minutos(pausa, ts) >= config.CHARGE_MERGE_GAP_MIN \
             and not _control_en_pausa():

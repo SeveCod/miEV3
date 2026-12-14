@@ -1,6 +1,6 @@
 """Colector: coche cada N minutos, viajes diarios y resumen semanal por aviso."""
 import logging, threading, time
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 import bot, config, control, db, sessions, settings, stats
 from collectors import kia
 from notify import has_channel, notify
@@ -56,22 +56,46 @@ def _horas(desde, hasta):
 
 TRIPS_MAX_TRIES = 3
 
-def trips_tick(now):
-    """Viajes del día desde las 23:45: como mucho TRIPS_MAX_TRIES intentos, uno cada 5 min.
-    Con el login caído se reintentaba cada minuto (15 logins fallidos por noche, riesgo de bloqueo)."""
-    today = now.strftime("%Y%m%d")
-    if now.hour != 23 or db.get_state("trips_day") == today:
+def _trips_pass(now, day, done_key, try_key, minute0):
+    """Una pasada de viajes de `day`: como mucho TRIPS_MAX_TRIES intentos desde el minuto
+    minute0, uno cada 5 min. Con el login caído se reintentaba cada minuto (15 logins fallidos por
+    noche, riesgo de bloqueo)."""
+    if db.get_state(done_key) == day:
         return
-    day, _, n = (db.get_state("trips_try") or "").partition(":")
-    n = int(n) if day == today else 0
-    if n >= TRIPS_MAX_TRIES or now.minute < 45 + 5 * n:
+    d, _, n = (db.get_state(try_key) or "").partition(":")
+    n = int(n) if d == day else 0
+    if n >= TRIPS_MAX_TRIES or now.minute < minute0 + 5 * n:
         return
-    db.set_state("trips_try", f"{today}:{n + 1}")
+    db.set_state(try_key, f"{day}:{n + 1}")
     try:
-        save_trips(today)
-        db.set_state("trips_day", today)
+        save_trips(day)
+        db.set_state(done_key, day)
     except Exception as e:
-        logging.error("Error viajes (intento %d/%d): %s", n + 1, TRIPS_MAX_TRIES, e)
+        logging.error("Error viajes %s (intento %d/%d): %s", day, n + 1, TRIPS_MAX_TRIES, e)
+
+def purge_locations(now=None) -> int:
+    """Borra lat/lon de las lecturas más viejas que LOCATION_RETENTION_DAYS (0 = nunca). Una vez
+    al día. Devuelve las lecturas tocadas."""
+    days = config.LOCATION_RETENTION_DAYS
+    today = (now or datetime.now()).strftime("%Y%m%d")
+    if days <= 0 or db.get_state("purge_day") == today:
+        return 0
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat(timespec="seconds")
+    with db.conn() as c:
+        n = c.execute("UPDATE kia_snapshots SET lat=NULL, lon=NULL WHERE ts < ? "
+                      "AND (lat IS NOT NULL OR lon IS NOT NULL)", (cutoff,)).rowcount
+    db.set_state("purge_day", today)
+    if n:
+        logging.info("Ubicaciones borradas de %d lecturas de más de %d días", n, days)
+    return n
+
+def trips_tick(now):
+    """Viajes del día a las 23:45 y repaso del día anterior a las 00:15: recoge los viajes de
+    después de las 23:45 y los de una noche en que Kia falló (los viajes se guardan con REPLACE)."""
+    if now.hour == 23:
+        _trips_pass(now, now.strftime("%Y%m%d"), "trips_day", "trips_try", 45)
+    elif now.hour == 0:
+        _trips_pass(now, (now - timedelta(days=1)).strftime("%Y%m%d"), "trips_prev_day", "trips_prev_try", 15)
 
 def weekly_summary():
     """Resumen de la semana con las mismas fórmulas que el panel y los informes. Devuelve si el aviso llegó."""
@@ -122,13 +146,20 @@ def run():
             except Exception:
                 logging.exception("Error en la lectura del coche")
 
-        if control.activo():
+        if control.activo() or control.en_pausa():   # una pausa en curso siempre tiene dueño
             try:
                 control.tick(refrescar=refrescar)
             except Exception:
                 logging.exception("Error en el control de carga")
 
-        trips_tick(now)
+        try:
+            trips_tick(now)
+        except Exception:   # p. ej. «database is locked»: que no tumbe el colector (reinicio = login)
+            logging.exception("Error en los viajes del día")
+        try:
+            purge_locations(now)
+        except Exception:
+            logging.exception("Error borrando ubicaciones antiguas")
 
         week = now.strftime("%G-%V")
         try:

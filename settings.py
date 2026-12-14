@@ -88,6 +88,9 @@ FIELDS = (
           help="Opcional. Las cargas cerca de este punto se marcan como «Casa»."),
     Field("HOME_LON", "Longitud de casa", "Casa", "coord", -180, 180),
     Field("HOME_RADIUS_M", "Radio de casa", "Casa", "float", 10, 10000, "m"),
+    Field("LOCATION_RETENTION_DAYS", "Guardar ubicaciones", "Casa", "int", 0, 3650, "días",
+          help="Pasado este tiempo se borra dónde estaba el coche (el resto de la lectura se queda). "
+          "0 = no borrar nunca. El borrado no se puede deshacer."),
     Field("LOAD_HIGH_KW", "Pausar si la casa consume", LOAD_GROUP, "float",
           0.1, 30, "kW", help="Solo con Home Assistant configurado en .env. Consumo de la casa sin "
           "el cargador a partir del cual se pausa la carga."),

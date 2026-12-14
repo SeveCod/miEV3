@@ -60,7 +60,9 @@ def _naive(s):
 
 @contextmanager
 def conn():
-    c = sqlite3.connect(config.DB_PATH)
+    # Tres escritores (colector, hilo del bot y API): con WAL los lectores no bloquean y 15 s de
+    # espera absorben las escrituras cruzadas sin «database is locked»
+    c = sqlite3.connect(config.DB_PATH, timeout=15)
     c.row_factory = sqlite3.Row
     try:
         yield c
@@ -111,6 +113,7 @@ def init():
     c = sqlite3.connect(config.DB_PATH, timeout=30, isolation_level=None)
     c.row_factory = sqlite3.Row
     try:
+        c.execute("PRAGMA journal_mode=WAL")   # persiste en el fichero; fuera de la transacción
         c.execute("BEGIN IMMEDIATE")
         version = c.execute("PRAGMA user_version").fetchone()[0]
         if version > SCHEMA_VERSION:
@@ -138,6 +141,12 @@ def get_state(k, default=None):
     with conn() as c:
         r = c.execute("SELECT v FROM state WHERE k=?", (k,)).fetchone()
         return r["v"] if r else default
+
+def set_states(values: dict):
+    """Varias claves de state en una sola transacción: o se guardan todas o ninguna."""
+    with conn() as c:
+        c.executemany("INSERT INTO state(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v",
+                      [(k, str(v)) for k, v in values.items()])
 
 def set_state(k, v):
     with conn() as c:

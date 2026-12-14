@@ -67,6 +67,8 @@ CHARGE_MERGE_GAP_MIN = _f("CHARGE_MERGE_GAP_MIN", "90")
 HOME_LAT = os.getenv("HOME_LAT", "")
 HOME_LON = os.getenv("HOME_LON", "")
 HOME_RADIUS_M = _f("HOME_RADIUS_M", "500")
+# Privacidad: días que se guardan las ubicaciones del coche; después se borran (0 = siempre)
+LOCATION_RETENTION_DAYS = _f("LOCATION_RETENTION_DAYS", "0", int)
 
 # --- Avisos: Telegram directo o, si no, un webhook (POST JSON) ---
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
