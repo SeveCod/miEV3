@@ -59,6 +59,7 @@ Notas:
 | `CAR_BRAND` | 1 Kia, 2 Hyundai, 3 Genesis (solo probado: 1) |
 | `CAR_VIN` | Solo con varios coches en la cuenta: el VIN del que se lee. Vacío = el primero (el log lista los VIN) |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Avisos por Telegram |
+| `TELEGRAM_COMMANDS` | Comandos `/estado`, `/cargas`, `/viajes`, `/semana` (1, por defecto). 0 si otro programa ya lee este bot |
 | `NOTIFY_URL`, `NOTIFY_SECRET`, `NOTIFY_DRY_RUN` | Avisos por webhook propio (si no hay Telegram) |
 | `DASH_USER`, `DASH_PASS` | Acceso al panel. `DASH_PASS` necesita 8 caracteres o más, sin ñ ni tildes; si no, no entra nadie |
 | `API_PORT` | Puerto local del panel (8090) |

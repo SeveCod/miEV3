@@ -93,7 +93,9 @@ def snapshots(days: int = Query(7, ge=1, le=3650)):
 
 @app.get("/api/sessions", dependencies=[Depends(auth)])
 def charge_sessions(limit: int = Query(50, ge=1, le=1000)):
-    return stats.rows("SELECT * FROM charge_sessions ORDER BY end_ts DESC LIMIT ?", limit)
+    """Últimas cargas; day = día local en que cuentan (el de fin), el mismo que usa el histórico."""
+    return [{**r, "day": stats.charge_day(r["end_ts"])}
+            for r in stats.rows("SELECT * FROM charge_sessions ORDER BY end_ts DESC LIMIT ?", limit)]
 
 @app.get("/api/trips", dependencies=[Depends(auth)])
 def trips(days: int = Query(30, ge=1, le=3650)):
@@ -130,8 +132,17 @@ def efficiency():
 def history(group: Literal["day", "week", "month"] = "month"):
     return stats.aggregate(group)
 
+TRIP_MAX_DAYS = 92
+
 def _report_range(period, key):
-    """Primer y último día (date) del informe. key: "2026-W45" (semana ISO) o "2026-11" (mes)."""
+    """Primer y último día (date) del informe. key: "2026-W45" (semana ISO), "2026-11" (mes) o
+    "2026-12-01_2026-12-03" (viaje: del primer al último día, ambos incluidos)."""
+    if period == "trip":
+        a, _, b = key.partition("_")
+        first, last = date.fromisoformat(a), date.fromisoformat(b or a)
+        if not first <= last <= first + timedelta(days=TRIP_MAX_DAYS - 1):
+            raise ValueError("rango de viaje no válido")
+        return first, last
     if period == "week":
         start = datetime.strptime(key + "-1", "%G-W%V-%u").date()
         return start, start + timedelta(days=6)
@@ -143,12 +154,14 @@ def _report_range(period, key):
     return (stats.day(have).date() if have else date.today()), date.today()
 
 @app.get("/api/report", dependencies=[Depends(auth)])
-def report(period: Literal["week", "month", "all"] = "month", key: str = ""):
-    """Datos de un informe: totales, filas por día (semana/mes) o por mes (histórico) y viajes."""
+def report(period: Literal["week", "month", "trip", "all"] = "month", key: str = ""):
+    """Datos de un informe: totales, filas por día (semana, mes o viaje) o por mes (histórico) y
+    viajes. La ficha de viaje es un informe de fechas libres (p. ej. una ida y vuelta)."""
     try:
         first, last = _report_range(period, key)
     except (ValueError, OverflowError):
-        raise HTTPException(422, "Periodo no válido: usa 2026-W45 para semanas o 2026-11 para meses")
+        raise HTTPException(422, "Periodo no válido: usa 2026-W45 para semanas, 2026-11 para meses "
+                                 f"o 2026-12-01_2026-12-03 para un viaje (hasta {TRIP_MAX_DAYS} días)")
     cal = stats.soc_factor()
     lines, tot, odo = stats.period_totals("month" if period == "all" else "day", first, last, cal)
     a, b = first.strftime("%Y%m%d"), last.strftime("%Y%m%d")

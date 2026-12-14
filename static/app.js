@@ -98,23 +98,28 @@ function renderDays(trips, sessions, live, dayCost){
   const mins = d => d.getHours()*60 + d.getMinutes();
   const by = {}, slot = d => (by[d] = by[d] || {trips:[], charges:[]});
   trips.filter(t => t.distance_km > 0).forEach(t => slot(t.day).trips.push(t));
-  // Cargas terminadas y la que está en curso; las que cruzan medianoche se reparten entre días
+  // Cargas terminadas y la que está en curso. Las que cruzan medianoche se dibujan en cada día,
+  // pero cuentan (nº, kWh y €) solo en el día en que terminan (s.day, del servidor), como el histórico
   const charges = sessions.map(s => ({...s, live:false}));
   if (live) charges.push({start_ts: live.ts, end_ts: new Date().toISOString(), soc_start: live.soc, soc_end: live.soc_now, live:true});
   const oldest = Date.now() - 30*864e5;
   charges.forEach(s => {
     const a = new Date(s.start_ts), b = new Date(s.end_ts);
     if (b < oldest) return;
+    const pieces = [];
     for (let d = new Date(a.getFullYear(), a.getMonth(), a.getDate()); d <= b; d.setDate(d.getDate()+1)) {
       const from = d.toDateString() === a.toDateString() ? mins(a) : 0;
       const to = d.toDateString() === b.toDateString() ? mins(b) : 1440;
-      slot(ymd(d)).charges.push({...s, from, to, first: d.toDateString() === a.toDateString()});
+      pieces.push({...s, day: ymd(d), from, to, first: d.toDateString() === a.toDateString()});
     }
+    // Si el navegador está en otra zona horaria que el coche, cuenta en el último trozo
+    const home = pieces.find(p => p.day === s.day) || pieces[pieces.length-1];
+    pieces.forEach(p => { p.counted = p === home; slot(p.day).charges.push(p); });
   });
   const days = Object.keys(by).sort().reverse();
   if (!days.length){ $("days").innerHTML = `<p class="empty">Los viajes del día se guardan a las 23:45.</p>`; return; }
   $("days").innerHTML = days.map(d => {
-    const {trips:ts, charges:cs} = by[d];
+    const {trips:ts, charges:cs} = by[d], nc = cs.filter(c => c.counted).length;
     const km = ts.reduce((a,t) => a + t.distance_km, 0), min = ts.reduce((a,t) => a + (t.drive_min||0), 0);
     const vmax = Math.max(0, ...ts.map(t => t.max_speed||0));
     const date = dlong(ymdDate(d));
@@ -123,16 +128,16 @@ function renderDays(trips, sessions, live, dayCost){
         `<tr><td>${hhmm(tripMin(t))}</td><td class="n">${fmt(t.distance_km,1)}</td><td class="n">${fmt(t.drive_min)}</td><td class="n">${fmt(t.idle_min)}</td><td class="n">${fmt(t.avg_speed)}</td><td class="n">${fmt(t.max_speed)}</td></tr>`,
         bar: `<span style="left:${tripMin(t)/14.4}%;width:${Math.max((t.drive_min||1)/14.4,.4)}%;background:${speedColor(t.avg_speed||0)}" title="${hhmm(tripMin(t))} · ${fmt(t.distance_km,1)} km · ${fmt(t.avg_speed)} km/h"></span>`})),
       ...cs.map(c => ({at: c.from, html:
-        `<tr class="chgrow"><td>${hhmm(c.from)}</td><td colspan="5">⚡ ${c.live ? "Cargando" : "Carga"}${c.first ? "" : " (desde el día anterior)"} · ${fmt(c.soc_start)} → ${fmt(c.soc_end)} %${c.live ? " ahora" : ` · hasta las ${hhmm(c.to)}${c.to < 1440 ? endReason(c) : ""}`}${c.kwh_est != null && !c.live ? ` · ${fmt(c.kwh_meter ?? c.kwh_est,1)} kWh · ${fmt(c.cost_eur,2)} €` : ""}</td></tr>`,
+        `<tr class="chgrow"><td>${hhmm(c.from)}</td><td colspan="5">⚡ ${c.live ? "Cargando" : "Carga"}${c.first ? "" : " (desde el día anterior)"} · ${fmt(c.soc_start)} → ${fmt(c.soc_end)} %${c.live ? " ahora" : ` · hasta las ${hhmm(c.to)}${c.to < 1440 ? endReason(c) : " (sigue al día siguiente)"}`}${c.kwh_est != null && !c.live && c.counted ? ` · ${fmt(c.kwh_meter ?? c.kwh_est,1)} kWh · ${fmt(c.cost_eur,2)} €` : ""}</td></tr>`,
         bar: `<span class="chg" style="left:${c.from/14.4}%;width:${Math.max((c.to-c.from)/14.4,.4)}%" title="Carga ${hhmm(c.from)}–${hhmm(c.to)}"></span>`})),
     ].sort((a,b) => a.at - b.at);
     const chips = [ts.length ? `<span><b>${ts.length}</b> viajes</span><span><b>${Math.floor(min/60)} h ${min%60} min</b> al volante</span><span>máx <b>${fmt(vmax)}</b> km/h</span>` : "",
-                   cs.length ? `<span class="euro"><b>${cs.length}</b> ${cs.length > 1 ? "cargas" : "carga"}</span>` : ""].join("");
+                   nc ? `<span class="euro"><b>${nc}</b> ${nc > 1 ? "cargas" : "carga"}</span>` : ""].join("");
     const dc = dayCost[d];
     const costChip = dc && dc.cost_est_eur != null && km
       ? `<span class="euro"><b>${fmt(dc.cost_est_eur,2)} €</b> · ${fmt(dc.cost_est_eur/km*100,1)} cént/km</span>` : "";
     return `<article class="day">
-      <div class="dayhead"><span class="d">${date}</span><span class="km">${fmt(km,1)}<small>km</small></span></div>
+      <div class="dayhead"><span class="d">${date}</span>${ts.length ? `<button class="btn fichab" type="button" data-day="${d}" aria-label="Ficha de viaje del ${date}">Ficha</button>` : ""}<span class="km">${fmt(km,1)}<small>km</small></span></div>
       <div class="chips">${chips}${costChip}</div>
       <div class="tl" role="img" aria-label="Viajes y cargas a lo largo del día">${items.map(i => i.bar).join("")}</div>
       <div class="hours"><span>0 h</span><span>6 h</span><span>12 h</span><span>18 h</span><span>24 h</span></div>
@@ -281,7 +286,7 @@ $("setform").onsubmit = async ev => {
   location.reload();
 };
 
-// Informes: semana, mes o histórico. «Descargar PDF» abre la impresión del navegador
+// Informes: semana, mes, viaje (fechas libres) o histórico. «Descargar PDF» abre la impresión del navegador
 // (Guardar como PDF); el título de la página es el nombre que propone para el fichero.
 function isoWeekMonday(key){   // "2026-W45" → Date del lunes de esa semana ISO
   const [y, w] = key.split("-W").map(Number), jan4 = new Date(y, 0, 4);
@@ -302,15 +307,23 @@ function closeReport(){ document.body.classList.remove("reporting"); $("report")
 async function repTab(p){
   repPeriod = p;
   document.querySelectorAll("#report .tabs button").forEach(b => b.setAttribute("aria-pressed", b.dataset.p === p));
-  const sel = $("repkey"); sel.hidden = p === "all"; sel.replaceChildren();
-  if (p !== "all") {
+  const sel = $("repkey"); sel.hidden = p === "all" || p === "trip"; sel.replaceChildren();
+  $("reptrip").hidden = p !== "trip";
+  if (p === "trip") {
+    if (!$("repfrom").value) {   // por defecto, el último día con viajes
+      const h = await (hist.day ??= j("/api/history?group=day")), last = h.filter(r => r.km > 0).pop();
+      $("repfrom").value = $("repto").value = last ? last.period : new Date().toISOString().slice(0,10);
+    }
+  } else if (p !== "all") {
     const h = await (hist[p] ??= j("/api/history?group=" + p));
     h.slice().reverse().forEach(r => sel.add(new Option(periodLabel(p, r.period), r.period)));   // el más reciente primero
   }
   await renderReport();
 }
 async function renderReport(){
-  const p = repPeriod, key = $("repkey").value;
+  const p = repPeriod;
+  if (p === "trip" && $("repto").value < $("repfrom").value) $("repto").value = $("repfrom").value;
+  const key = p === "trip" ? `${$("repfrom").value}_${$("repto").value}` : $("repkey").value;
   if (p !== "all" && !key) {
     $("reptitle").textContent = "Aún no hay viajes para hacer informes";
     ["repstats","replines","reptrips","replineshead"].forEach(id => $(id).replaceChildren());
@@ -321,10 +334,13 @@ async function renderReport(){
   const r = await j(`/api/report?period=${p}&key=${encodeURIComponent(key)}`), t = r.totals, f = r.fuel;
   $("repprint").disabled = !r.rows.length;
   $("repcar").textContent = setVal("CAR_NAME");
+  const span = r.first === r.last ? `${dday(r.first)} ${r.first.slice(0,4)}` : `${dday(r.first)} – ${dday(r.last)} ${r.last.slice(0,4)}`;
+  const name = $("repname").value.trim();
   $("reptitle").textContent = p === "all" ? `Informe histórico · desde el ${dday(r.first)} ${r.first.slice(0,4)}`
+    : p === "trip" ? `Viaje${name ? " " + name : ""} · ${span}`
     : `Informe ${p === "week" ? "semanal" : "mensual"} · ${periodLabel(p, key)}`;
   $("repgen").textContent = "Generado el " + new Date(r.generated).toLocaleString("es-ES",{day:"numeric", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit"});
-  document.title = `MiEV3 informe ${p === "all" ? "historico" : key}`;
+  document.title = `MiEV3 ${p === "trip" ? "viaje " + (name || key) : "informe " + (p === "all" ? "historico" : key)}`;
   $("repstats").innerHTML = [
     stat(fmt(t.km,1), "km", "recorridos"),
     stat(fmt(t.trips), "viajes", `${fmt(t.drive_min/60,1)} h al volante`),
@@ -348,7 +364,7 @@ async function renderReport(){
   $("repnote").textContent = `Consumo ${r.calibrated ? "calibrado con el % de batería" : "provisional: contador del coche sin calibrar todavía"}. `
     + `Coste en luz estimado a ${fmt(setVal("PRICE_EUR_KWH"),3)} €/kWh, con pérdidas de carga. `
     + `Comparación: ${f.label}, ${fmt(f.l_100,1)} L/100 km a ${fmt(f.price_eur_l,2)} €/L, sobre los km con consumo conocido. `
-    + `Las cargas cuentan el día en que terminan.${odo}`;
+    + `Las cargas cuentan el día en que terminan${p === "trip" ? " y se valoran al precio de casa (en ruta suele ser más caro)" : ""}.${odo}`;
   if (repChart) repChart.destroy();
   // Sin animación, para que la gráfica esté completa al imprimir; tono oscuro, legible en papel
   repChart = kmChart($("repChart"), r.rows.map(lab), r.rows, C("--acc-l"), {animation:false, maxTicks:16});
@@ -357,6 +373,15 @@ $("openrep").onclick = openReport;
 $("repback").onclick = closeReport;
 document.querySelectorAll("#report .tabs button").forEach(b => b.onclick = () => repTab(b.dataset.p));
 $("repkey").onchange = renderReport;
+["repfrom", "repto"].forEach(id => $(id).onchange = renderReport);
+$("repname").onchange = renderReport;
+// «Ficha» de un día del panel: abre el informe de viaje de ese día (luego se amplían las fechas)
+$("days").addEventListener("click", e => {
+  const b = e.target.closest(".fichab");
+  if (!b) return;
+  const d = b.dataset.day, iso = `${d.slice(0,4)}-${d.slice(4,6)}-${d.slice(6,8)}`;
+  $("repfrom").value = $("repto").value = iso; repPeriod = "trip"; openReport();
+});
 $("repprint").onclick = () => window.print();
 // Al imprimir, el navegador no avisa a Chart.js del ancho del papel: se redibuja al ancho útil de un
 // A4 (210 mm − 2 × 12 mm de @page ≈ 700 px CSS) y vuelve al de pantalla después. Para otros

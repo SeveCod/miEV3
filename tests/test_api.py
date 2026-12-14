@@ -142,8 +142,33 @@ def test_informe_mensual_e_historico(client):
     assert a["totals"]["km"] == 210
 
 
+def test_ficha_de_viaje(client, monkeypatch):
+    import config
+    monkeypatch.setattr(config, "FUEL_L_100", 6.0)
+    monkeypatch.setattr(config, "FUEL_PRICE_EUR_L", 1.5)
+    r = client.get("/api/report?period=trip&key=2026-10-09_2026-10-10").json()
+    assert (r["first"], r["last"]) == ("20261009", "20261010")
+    t = r["totals"]
+    assert t["km"] == 110 and t["trips"] == 3
+    assert t["charges"] == 0   # la carga termina el 11/10: no es de este viaje
+    assert t["fuel_eur"] == pytest.approx(9.9) and t["saving_eur"] == pytest.approx(t["fuel_eur"] - t["cost_est_eur"])
+    uno = client.get("/api/report?period=trip&key=2026-10-10").json()   # un solo día
+    assert (uno["first"], uno["last"]) == ("20261010", "20261010") and uno["totals"]["km"] == 60
+
+
+def test_carga_que_cruza_medianoche_cuenta_el_dia_de_fin(client):
+    """Empieza el 10/10 a las 23:00 en Madrid y termina el 11/10: un solo día, el mismo en el
+    histórico y en /api/sessions (el panel usa ese campo)."""
+    s = client.get("/api/sessions").json()[0]
+    assert s["day"] == "20261011"
+    d = {r["period"]: r for r in client.get("/api/history?group=day").json()}
+    assert d["2026-10-11"]["charges"] == 1 and d.get("2026-10-10", {}).get("charges", 0) == 0
+
+
 @pytest.mark.parametrize("q", ["period=week&key=2026-11", "period=month&key=noviembre",
-                               "period=month&key=", "period=year&key=2026"])
+                               "period=month&key=", "period=year&key=2026",
+                               "period=trip&key=", "period=trip&key=2026-10-10_2026-10-09",
+                               "period=trip&key=2026-01-01_2026-12-31"])
 def test_informe_periodo_no_valido_422(client, q):
     assert client.get("/api/report?" + q).status_code == 422
 

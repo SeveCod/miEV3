@@ -11,6 +11,11 @@ def rows(sql, *a):
 def day(yyyymmdd):
     return datetime.strptime(yyyymmdd, "%Y%m%d")
 
+def charge_day(end_ts):
+    """Día local (YYYYMMDD) en que cuenta una carga: el de su fin. Lo usan el histórico, los
+    informes y el panel, así una carga que cruza medianoche suma en un solo día en todas partes."""
+    return datetime.fromisoformat(end_ts).astimezone(config.LOCAL_TZ).strftime("%Y%m%d")
+
 def kwh100(wh, km):
     return wh / km / 10 if wh and km else None   # 0 Wh con km recorridos es un dato incompleto
 
@@ -91,7 +96,7 @@ def aggregate(group, first=date.min, last=date.max, factor=None):
         s["wh_km"] += d["distance_km"] or 0
     for c in rows("SELECT end_ts, COALESCE(kwh_meter, kwh_est) kwh, cost_eur FROM charge_sessions "
                   "WHERE end_ts >= ? AND end_ts < ?", lo, hi):
-        s = slot(key(datetime.fromisoformat(c["end_ts"]).astimezone(config.LOCAL_TZ)))
+        s = slot(key(day(charge_day(c["end_ts"]))))
         s["charged_kwh"] += c["kwh"] or 0
         s["cost_eur"] += c["cost_eur"] or 0
         s["charges"] += 1
@@ -121,3 +126,15 @@ def period_totals(group, first, last, cal=None):
                "AND ts >= ? AND ts < ?", *utc_span(first, last))[0]
     return lines, tot, {"start": odo["a"], "end": odo["b"]}
 
+
+def week_text():
+    """Resumen de los últimos 7 días locales (hoy incluido): aviso del domingo y /semana del bot."""
+    last = datetime.now(config.LOCAL_TZ).date()
+    _, t, _ = period_totals("day", last - timedelta(days=6), last)
+    ref = fuel()
+    lines = [f"📊 Semana · {config.CAR_NAME}",
+             f"{t['km']:.0f} km · {t['trips']} viajes · {t['charges']} cargas ({t['charged_kwh']:.0f} kWh, {t['cost_eur']:.2f} €)"]
+    if t["kwh_100"] is not None:
+        lines.append(f"{t['kwh_100']:.1f} kWh/100 km · ~{t['cost_est_eur']:.2f} € en luz · "
+                     f"ahorro ~{t['saving_eur']:.2f} € frente a {ref['short']}")
+    return "\n".join(lines)

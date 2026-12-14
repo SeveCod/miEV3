@@ -71,6 +71,9 @@ HOME_RADIUS_M = _f("HOME_RADIUS_M", "500")
 # --- Avisos: Telegram directo o, si no, un webhook (POST JSON) ---
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
 TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "")
+# Comandos del bot (/estado, /cargas…): MiEV3 lee los mensajes del bot. Un bot solo admite un
+# lector: si otro programa ya usa este bot, ponlo a 0 (los avisos siguen llegando).
+TELEGRAM_COMMANDS = os.getenv("TELEGRAM_COMMANDS", "1").strip() != "0"
 NOTIFY_URL = os.getenv("NOTIFY_URL", "")
 NOTIFY_SECRET = os.getenv("NOTIFY_SECRET", "")
 NOTIFY_DRY_RUN = os.getenv("NOTIFY_DRY_RUN", "") == "1"
