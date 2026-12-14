@@ -32,6 +32,7 @@ valor por defecto) y queda un aviso en el log. Se admite la coma decimal (`0,15`
 | Leer el coche cada | `KIA_INTERVAL_MIN` | 30–1.440 min | No se permite menos de 30, para no agotar el cupo de la API |
 | Latitud / longitud de casa | `HOME_LAT`, `HOME_LON` | vacío o coordenadas | Marca «🏠 Casa» en los avisos de carga |
 | Radio de casa | `HOME_RADIUS_M` | 10–10.000 m | Distancia que todavía cuenta como casa |
+| Guardar ubicaciones | `LOCATION_RETENTION_DAYS` | 0–3650 días | Pasado este tiempo se borra dónde estaba el coche (una vez al día, sin deshacer). 0 = nunca |
 | Pausar si la casa consume | `LOAD_HIGH_KW` | 0,1–30 kW | Control de carga con Home Assistant ([control-carga.md](control-carga.md)) |
 | Reanudar si baja de / Tiempo por debajo para reanudar | `LOAD_LOW_KW`, `LOAD_LOW_MIN` | 0–30 kW / 1–120 min | Control de carga: cuándo se reanuda |
 | Pausa máxima | `LOAD_PAUSE_MAX_MIN` | 10–600 min | Control de carga: a este tiempo reanuda, salvo que la casa siga alta (alarga y avisa) |

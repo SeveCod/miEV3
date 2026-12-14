@@ -99,7 +99,8 @@ La API escucha solo en `127.0.0.1:8090`. Tienes dos maneras de abrirla:
   Si añades contraseña también en el proxy, deja `/ingest/v2c` fuera: el agente del Trydan se
   identifica con su propio token. Si tu proxy ya autentica (p. ej. Cloudflare Access), puedes
   ahorrarte la contraseña del panel con `PORTAL_TOKEN` ([ajustes](docs/ajustes.md#solo-en-env)).
-  MiEV3 no limita los intentos de contraseña: usa una larga o limita en el proxy.
+  Tras una contraseña equivocada MiEV3 espera 1 s (como mucho un intento fallido por segundo),
+  pero usa una contraseña larga.
 
 Usuario y contraseña: `DASH_USER` y `DASH_PASS` del `.env`. La contraseña necesita al menos 8
 caracteres, sin ñ ni tildes (el acceso HTTP Basic no las admite); si no cumple, el panel no deja
@@ -188,7 +189,8 @@ en el panel cuando llegan datos.
 
 ## Privacidad
 
-- Tus datos se quedan en tu máquina, en `miev3.db` (SQLite), ubicaciones incluidas. El servidor
+- Tus datos se quedan en tu máquina, en `miev3.db` (SQLite), ubicaciones incluidas. Con
+  **Guardar ubicaciones** (⚙ Ajustes → Casa) se borran pasados los días que elijas. El servidor
   solo habla con la nube del fabricante (para leer el coche), con el canal de avisos que
   configures y, si activas el control de carga, con tu Home Assistant. Si pones el token de
   Telegram en el panel, se guarda en `miev3.db` (por eso la base de datos es solo tuya: permisos 600).

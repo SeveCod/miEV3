@@ -118,3 +118,14 @@ def test_bd_solo_para_el_usuario(fresh_db):
     import os, stat, config
     fresh_db.init()
     assert stat.S_IMODE(os.stat(config.DB_PATH).st_mode) == 0o600
+
+
+def test_base_de_datos_en_wal(tmp_path, monkeypatch):
+    """Colector, hilo del bot y API escriben a la vez: WAL evita «database is locked»."""
+    import config, db
+    monkeypatch.setattr(config, "DB_PATH", str(tmp_path / "w.db"))
+    db.init()
+    with db.conn() as c:
+        assert c.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+    db.set_states({"a": 1, "b": "x"})
+    assert (db.get_state("a"), db.get_state("b")) == ("1", "x")

@@ -24,7 +24,7 @@ collectors/kia.py  hyundai_kia_connect_api, solo estado en caché
 notify.py          Telegram directo → webhook → solo log
 bot.py             comandos de Telegram (/estado, /cargas, /viajes, /semana): hilo del colector con
                    getUpdates; solo el chat del dueño y solo lectura de la BD (TELEGRAM_COMMANDS=0 lo apaga)
-db.py              esquema SQLite y migraciones idempotentes
+db.py              esquema SQLite (WAL, timeout 15 s) y migraciones idempotentes; set_states = varias claves en una transacción
 static/index.html  panel e informes (HTML + CSS); static/app.js su JS (sin compilación, Chart.js por CDN con SRI); PDF = imprimir del navegador
 scripts/seed_demo.py  base de datos de demostración
 ```

@@ -245,8 +245,14 @@ def _verificar_pausa(now: str, paused: str, refrescar) -> None:
 def tick(now: str | None = None, refrescar=None) -> None:
     """refrescar: función que lee el coche (en caché) y guarda la lectura; el colector pasa la suya."""
     now = now or db.utcnow()
-    _publicar_coche(_ultima_lectura())
     paused = db.get_state(PAUSED) or ""
+    if paused and not activo():
+        # Se quitó Home Assistant o la casa en Ajustes con la carga en pausa: nadie más la
+        # reanudaría y sessions no la cerraría nunca
+        logging.warning("Control de carga desactivado con la carga en pausa: la reanudo")
+        _reanudar(now, por_seguridad=True)
+        return
+    _publicar_coche(_ultima_lectura())
     if paused:
         _verificar_pausa(now, paused, refrescar)
         _tick_en_pausa(now, paused)

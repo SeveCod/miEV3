@@ -360,3 +360,17 @@ def test_sin_entidad_del_coche_no_publica(env, monkeypatch):
     monkeypatch.setattr(config, "HA_CAR_POWER_ENTITY", "")
     monkeypatch.setattr(control, "_publicar_ha", lambda kw: pytest.fail("no debe publicar"))
     control.tick(t(0))
+
+
+def test_quitar_la_casa_durante_una_pausa_reanuda(env, monkeypatch):
+    """Si se borra la casa (o HA) en Ajustes con la carga en pausa, el control queda inactivo:
+    antes nadie la reanudaba y sessions no la cerraba nunca."""
+    import config, db, main
+    control, casa, ordenes, avisos = env
+    correr(control, casa, 0, 2, kw=1.7)
+    assert ordenes == ["stop"] and control.en_pausa()
+    monkeypatch.setattr(config, "HOME_LAT", "")
+    assert not control.activo() and control.en_pausa()
+    control.tick(t(3))
+    assert ordenes == ["stop", "start"] and not control.en_pausa()
+    assert avisos and "reanudada" in avisos[-1][0]
