@@ -234,7 +234,7 @@ def test_resumen_semanal_con_las_cifras_del_informe(client, monkeypatch):
     assert main.weekly_summary() is True
     _, t, _ = stats.period_totals("day", hoy - timedelta(days=6), hoy)
     assert t["km"] == 100 and "100 km · 2 viajes" in textos[0]
-    assert f"{t['kwh_100']:.1f} kWh/100 km" in textos[0] and "frente a diésel" in textos[0]
+    assert f"{t['kwh_100']:.1f} kWh/100 km".replace(".", ",") in textos[0] and "frente a diésel" in textos[0]
 
 
 def test_resumen_semanal_solo_se_marca_si_llega(client, monkeypatch):
@@ -314,3 +314,9 @@ def test_borra_ubicaciones_antiguas(tmp_path, monkeypatch):
     with db.conn() as c:
         rows = c.execute("SELECT soc, lat, lon FROM kia_snapshots ORDER BY ts").fetchall()
     assert [tuple(r) for r in rows] == [(50, None, None), (60, 40.2, -3.2)]   # el SoC se queda
+
+
+def test_ingesta_rechaza_marcas_del_futuro(client):
+    """Una lectura de 2099 dejaba «Trydan ahora» congelado para siempre."""
+    r = client.post("/ingest/v2c", headers={"X-Token": TOKEN}, json={"ts": "2099-01-01T00:00:00+00:00"})
+    assert r.status_code == 422

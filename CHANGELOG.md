@@ -17,6 +17,24 @@ Arreglos de la auditoría del 14-12.
 - **Privacidad:** nuevo ajuste **Guardar ubicaciones** (días; 0 = siempre, por defecto): pasado
   ese tiempo se borra dónde estaba el coche, una vez al día.
 - CI: `pip-audit` de las dependencias en cada cambio.
+- **Dependencias con hashes:** `install.sh` instala `requirements.lock` (versiones exactas y
+  hashes: lo que se instala es lo que se probó). La CI comprueba que el lock corresponde a
+  `requirements.txt`. Para mantenedores: `scripts/lock.sh`.
+- **Telegram:** los avisos y comandos usan coma decimal (antes mezclaban punto y coma); los
+  comandos solo contestan en el chat privado con el bot (en un grupo, solo avisos); un token que
+  Telegram no reconoce deja una línea en el log, no una cada 30 s; `/cargas` y el resumen igual.
+- **Hora del coche:** el colector usa la zona `TZ` del `.env` aunque el sistema tenga otra.
+- **Panel:** el Trydan «ahora» solo con una lectura de los últimos 15 min; la ficha de viaje avisa
+  si las fechas no valen; un fallo de red ya no deja el histórico roto hasta recargar; sin la
+  librería de gráficas (CDN caído) ya no dice que faltan datos; el coste por km de cada día usa
+  los km con consumo conocido.
+- Batería baja ya no avisa si no se sabe si está enchufado; un fallo guardando el consumo diario
+  ya no se salta las cargas de esa lectura; la ficha del año 1 ya no devuelve todo el histórico.
+- **Seguridad:** la ingesta rechaza lecturas con fecha futura; el agente del Trydan exige https
+  hacia el servidor y avisa si el envío se rechaza; el log no guarda coordenadas de avisos sin
+  canal; valores del coche forzados a número en el panel.
+- Docs: sección «Qué no hace», estados del control de carga, ADR en `docs/adr/` (cola de órdenes
+  para los comandos remotos), textos y comandos corregidos.
 
 ## 0.5.1-beta (2026-12-14)
 

@@ -92,3 +92,19 @@ def test_409_es_conflicto(bot, monkeypatch):
     monkeypatch.setattr(bot.requests, "post", lambda *a, **k: R())
     with pytest.raises(bot.Conflict):
         bot._api("getUpdates")
+
+
+def test_en_un_grupo_no_contesta(bot, monkeypatch):
+    """Con el chat de un grupo, cualquiera de sus miembros podría pedir el estado: solo privado."""
+    import config
+    monkeypatch.setattr(config, "TELEGRAM_CHAT_ID", "-100123")
+    grupo = {"update_id": 1, "message": {"chat": {"id": -100123, "type": "group"}, "text": "/estado"}}
+    assert bot.handle(grupo) is None
+
+
+def test_token_que_telegram_no_reconoce(bot, monkeypatch):
+    class R:
+        status_code = 401
+    monkeypatch.setattr(bot.requests, "post", lambda *a, **k: R())
+    with pytest.raises(bot.BadToken):
+        bot._api("getUpdates")

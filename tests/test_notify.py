@@ -50,3 +50,16 @@ def test_escapa_el_texto(enviados, monkeypatch):
     monkeypatch.setattr(config, "NOTIFY_URL", "http://webhook")
     notify.notify("⚠️ Sin datos · <html> & 'error' 400")
     assert lista[0][1]["text"] == "⚠️ Sin datos · &lt;html&gt; &amp; 'error' 400"
+
+
+def test_sin_canal_el_log_no_guarda_coordenadas(enviados, caplog):
+    import logging
+    config, notify, lista = enviados
+    with caplog.at_level(logging.INFO):
+        notify.notify("✅ Carga terminada\n📍 40.4168, -3.7038 · 23:00–05:00")
+    assert "40.4168" not in caplog.text and "Carga terminada" in caplog.text
+
+
+def test_numero_a_la_espanola():
+    import notify
+    assert (notify.num(1234.5, 1), notify.num(0.121, 3), notify.num(None)) == ("1 234,5", "0,121", "–")

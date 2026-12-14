@@ -24,7 +24,8 @@ Reglas:
 - Una orden que falla se reintenta en los minutos siguientes; a los MAX_TRIES fallos avisa y
   no insiste en esa carga.
 - Pausar y reanudar por la casa no avisa (es ruido): lo cuenta «Carga terminada», con cuántas
-  pausas hubo (y el motivo de fin, si se quedó por debajo del límite). Solo avisa la reanudación por tiempo máximo.
+  pausas hubo (y el motivo de fin, si se quedó por debajo del límite). Sí avisan el tope de pausas,
+  las órdenes que fallan, la pausa no cumplida, la pausa alargada y la reanudación por tiempo máximo.
 Parar y reanudar: probado en un Kia EV3 (UE), el coche obedece (2026-11-15). Otros modelos: TODO verificar.
 """
 import logging
@@ -32,7 +33,7 @@ from datetime import datetime
 import requests
 import config, db, sessions
 from collectors import kia
-from notify import notify
+from notify import notify, num
 
 MAX_TRIES = 3
 STALE_MIN = 10            # lectura guardada más vieja que esto: puede haber empezado una carga
@@ -232,12 +233,12 @@ def _verificar_pausa(now: str, paused: str, refrescar) -> None:
         db.set_state(RETRY, f"{paused}|{now}")
         logging.warning("La pausa no se cumplió (%.1f kW): reintento", kw)
         notify(f"⚠️ {config.CAR_NAME}: pausé la carga por el consumo de la casa, pero sigue cargando "
-               f"a {kw:.1f} kW. Lo reintento; si no para, puede saltar el limitador.", "CRITICAL",
+               f"a {num(kw, 1)} kW. Lo reintento; si no para, puede saltar el limitador.", "CRITICAL",
                event_id=f"miev3:load-retry:{paused}")
         return
     db.set_state(VERIFIED, paused)
     logging.warning("La pausa tampoco se cumplió tras el reintento (%.1f kW)", kw)
-    notify(f"⚠️ {config.CAR_NAME}: el coche no obedece la pausa y sigue cargando a {kw:.1f} kW. "
+    notify(f"⚠️ {config.CAR_NAME}: el coche no obedece la pausa y sigue cargando a {num(kw, 1)} kW. "
            "Páralo desde la app o el cargador: puede saltar el limitador.", "CRITICAL",
            event_id=f"miev3:load-disobey:{paused}")
 
@@ -292,7 +293,7 @@ def _tick_en_pausa(now: str, paused: str) -> None:
         if db.get_state(EXTENDED) != paused:
             db.set_state(EXTENDED, paused)
             notify(f"⚠️ {config.CAR_NAME}: la carga lleva {config.LOAD_PAUSE_MAX_MIN:.0f} min en "
-                   f"pausa y la casa sigue en {kw:.1f} kW. Alargo la pausa hasta que baje.",
+                   f"pausa y la casa sigue en {num(kw, 1)} kW. Alargo la pausa hasta que baje.",
                    "TODAY", event_id=f"miev3:load-extend:{paused}")
     if kw is None:
         return

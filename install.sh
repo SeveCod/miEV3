@@ -17,7 +17,8 @@ command -v "$PY" >/dev/null || fail "No encuentro python3. Instálalo (3.12 o su
 # 2. Entorno virtual y dependencias
 say "1/3 · Instalando dependencias en ./venv…"
 [ -x venv/bin/python ] || "$PY" -m venv venv
-venv/bin/pip install --quiet --disable-pip-version-check -r requirements.txt
+# Versiones exactas con hashes (requirements.lock): lo instalado es lo que se probó
+venv/bin/pip install --quiet --disable-pip-version-check --require-hashes -r requirements.lock
 echo "✓ Dependencias instaladas"
 
 # 3. .env: se crea desde .env.example con lo imprescindible; el resto se ajusta en el panel
@@ -79,5 +80,7 @@ cat <<'TXT'
   Con pm2 (se reinicia solo):   pm2 start ecosystem.config.js && pm2 save
   Sin pm2, en dos terminales:   venv/bin/python main.py      y      venv/bin/python api.py
   Panel:                        http://127.0.0.1:8090   (ver README para abrirlo desde el móvil)
+  Al reiniciar la máquina:      pm2 startup   (una vez; sigue lo que te diga)
+  Avisos por Telegram:          ⚙ Ajustes → Telegram, en el panel
   ¿Sin coche todavía?           DB_PATH=demo.db venv/bin/python scripts/seed_demo.py
 TXT

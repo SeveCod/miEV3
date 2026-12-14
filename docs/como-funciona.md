@@ -9,7 +9,8 @@ Todo lo demás se deduce de esas lecturas.
 ```
 nube del fabricante ──(cada 30 min)──▶ colector (main.py) ──▶ miev3.db (SQLite)
                                          │                         │
-                                         └─▶ avisos (Telegram)      └─▶ API + panel (api.py)
+                                         └─▶ avisos (Telegram o     └─▶ API + panel (api.py)
+                                             webhook) ⇄ comandos
 cargador V2C (opcional) ──▶ agente en casa ──▶ POST /ingest/v2c ────┘
 ```
 
@@ -124,7 +125,8 @@ la proyección de km al año.
 | ✅ Carga terminada | Al cerrar cada carga: % inicial y final, kWh, €, lugar, horas y cómo terminó (ver abajo) |
 | 🪫 Batería baja | Batería ≤ umbral y sin enchufar. Avisa **una vez**, y no vuelve a avisar hasta que la batería supera el umbral + 5 |
 | ⚠️ Sin datos del coche | Si no se puede leer en *Aviso de coche sin datos* (2 h); se repite cada 12 h mientras siga así, y avisa cuando vuelve |
-| 📊 Resumen semanal | Domingos a las 20:00: km, cargas, kWh y € de la semana |
+| 📊 Resumen semanal | Domingos a las 20:00 (y con `/semana` cuando quieras): últimos 7 días con km, viajes, cargas, kWh, €, consumo y ahorro |
+| ⚠️ Control de carga | Solo si lo usas: tope de pausas, órdenes que fallan, pausa que el coche no cumple, pausa alargada y reanudación por tiempo máximo ([control-carga.md](control-carga.md)) |
 
 ## Lo que no está verificado
 

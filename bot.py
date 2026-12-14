@@ -7,7 +7,7 @@ import logging, time
 from datetime import datetime, timedelta
 import requests
 import config, db, stats
-from notify import notify
+from notify import notify, num
 
 POLL_S = 50                 # espera de cada getUpdates (sondeo largo)
 RETRY_S, CONFLICT_S = 30, 300
@@ -25,6 +25,10 @@ class Conflict(Exception):
     """Otro programa lee este bot (HTTP 409)."""
 
 
+class BadToken(Exception):
+    """Telegram no reconoce el token (HTTP 401 o 404)."""
+
+
 def activo() -> bool:
     return bool(config.TELEGRAM_COMMANDS == "1" and config.TELEGRAM_BOT_TOKEN and config.TELEGRAM_CHAT_ID)
 
@@ -40,6 +44,8 @@ def _api(method: str, **params):
                       json=params, timeout=POLL_S + 15)
     if r.status_code == 409:
         raise Conflict()
+    if r.status_code in (401, 404):
+        raise BadToken()
     r.raise_for_status()
     return r.json().get("result", [])
 
@@ -48,9 +54,7 @@ def _local(ts: str) -> datetime:
     return datetime.fromisoformat(ts).astimezone(config.LOCAL_TZ)
 
 
-def _n(v, d=0) -> str:
-    """Número a la española (coma decimal); «–» si no hay dato."""
-    return "–" if v is None else f"{v:,.{d}f}".replace(",", " ").replace(".", ",")
+_n = num
 
 
 def estado() -> str:
@@ -120,7 +124,9 @@ HANDLERS = {"estado": estado, "cargas": cargas, "viajes": viajes, "semana": stat
 def handle(update: dict) -> str | None:
     """Respuesta a un mensaje, o None si no es del dueño o no es un comando."""
     msg = update.get("message") or {}
-    if str((msg.get("chat") or {}).get("id")) != str(config.TELEGRAM_CHAT_ID):
+    chat = msg.get("chat") or {}
+    # Solo el chat privado del dueño: en un grupo cualquiera de sus miembros podría usarlos
+    if str(chat.get("id")) != str(config.TELEGRAM_CHAT_ID) or chat.get("type", "private") != "private":
         return None
     text = (msg.get("text") or "").strip()
     if not text.startswith("/"):
@@ -171,6 +177,9 @@ def run():
             logging.info("Comandos de Telegram activos")
         try:
             poll_once()
+        except BadToken:   # no se arregla solo: una línea y espera larga, no un aviso cada 30 s
+            logging.warning("Telegram no reconoce el token del bot: revísalo en ⚙ Ajustes → Telegram")
+            time.sleep(CONFLICT_S)
         except Conflict:
             logging.warning("Otro programa lee este bot de Telegram: sin comandos. Si es a propósito, "
                             "pon «Contestar a comandos: No» en ⚙ Ajustes → Telegram (los avisos "

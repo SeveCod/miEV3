@@ -65,7 +65,21 @@ hasta `KIA_INTERVAL_MIN` de retraso.
 - Si una orden falla tres veces seguidas, avisa y no insiste en esa carga.
 - Pausar y reanudar por la casa no manda aviso (es ruido). El aviso de
   «Carga terminada» dice cuántas pausas hubo y si la batería se quedó por debajo del límite de
-  carga del coche. Sí avisan: el tope de pausas, una orden que falla y la reanudación a la pausa máxima.
+  carga del coche. Sí avisan: el tope de pausas, una orden que falla, la pausa que el coche no
+  cumple (se reintenta; si sigue cargando, aviso urgente), la pausa alargada porque la casa sigue
+  alta y la reanudación a la pausa máxima.
+- Si quitas Home Assistant o la casa en Ajustes con la carga en pausa, el control la reanuda.
+
+### Estados
+
+```
+vigilando ──(casa ≥ «Pausar si»)──▶ pausa ──(casa < «Reanudar si» durante N min)──▶ vigilando
+                                      │ ├─(a los 5 min sigue cargando)─▶ reintenta stop ─▶ aviso urgente
+                                      │ ├─(pausa máxima, casa baja o HA sin respuesta)─▶ reanuda + aviso
+                                      │ ├─(pausa máxima, casa alta)─▶ alarga la pausa + aviso (una vez)
+                                      │ └─(control desactivado en Ajustes)─▶ reanuda
+                                      └─ tope de pausas en la carga ─▶ deja de pausar + aviso
+```
 
 ## Limitaciones
 

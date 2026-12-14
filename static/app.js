@@ -5,6 +5,10 @@ const j = u => fetch(u).then(r => { if (!r.ok) throw new Error(`${u} → ${r.sta
 const fmt = (n, d=0) => n == null || isNaN(n) ? "–" : Number(n).toLocaleString("es-ES",{maximumFractionDigits:d,minimumFractionDigits:d});
 const dt = s => s ? new Date(s).toLocaleString("es-ES",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}) : "–";
 const pad = n => String(n).padStart(2,"0");
+// Claves de periodo o día que van dentro de HTML: solo dígitos, guiones y W (2026-W45, 20261214)
+const safeKey = k => /^[\dW-]{4,10}$/.test(String(k)) ? String(k) : "–";
+// /api/history por agrupación, una sola vez; si falla, no se queda guardado el error
+const histOf = g => hist[g] ??= j("/api/history?group=" + g).catch(e => { delete hist[g]; throw e; });
 const hhmm = m => `${pad(Math.floor(Math.min(m,1439)/60))}:${pad(Math.min(m,1439)%60)}`;   // minutos del día → "HH:MM"
 const ymdDate = d => new Date(+d.slice(0,4), +d.slice(4,6)-1, +d.slice(6,8));             // "YYYYMMDD" → Date local
 const dshort = d => d.toLocaleDateString("es-ES",{day:"numeric", month:"short"});
@@ -36,7 +40,7 @@ function renderNow(k, v2c){
     tile("icon-car.png", fmt(k.odometer) + " km", "odómetro"),
     // Última posición que reporta el coche; se abre en Google Maps (no se geocodifica fuera)
     k.lat != null && k.lon != null ? tile("icon-car.png", "Ver en mapa ↗", `${(+k.lat).toFixed(4)}, ${(+k.lon).toFixed(4)}`, "",
-      `https://www.google.com/maps/search/?api=1&query=${k.lat},${k.lon}`) : "",
+      `https://www.google.com/maps/search/?api=1&query=${+k.lat},${+k.lon}`) : "",
     // Reservada para el Trydan: solo aparece cuando llegan lecturas del cargador
     v2c ? tile("icon-plug.png", fmt((v2c.charge_power_w||0)/1000,1) + " kW", "Trydan ahora") : "",
   ].join("");
@@ -134,10 +138,10 @@ function renderDays(trips, sessions, live, dayCost){
     const chips = [ts.length ? `<span><b>${ts.length}</b> viajes</span><span><b>${Math.floor(min/60)} h ${min%60} min</b> al volante</span><span>máx <b>${fmt(vmax)}</b> km/h</span>` : "",
                    nc ? `<span class="euro"><b>${nc}</b> ${nc > 1 ? "cargas" : "carga"}</span>` : ""].join("");
     const dc = dayCost[d];
-    const costChip = dc && dc.cost_est_eur != null && km
-      ? `<span class="euro"><b>${fmt(dc.cost_est_eur,2)} €</b> · ${fmt(dc.cost_est_eur/km*100,1)} cént/km</span>` : "";
+    const costChip = dc && dc.cost_est_eur != null && dc.kwh_km
+      ? `<span class="euro"><b>${fmt(dc.cost_est_eur,2)} €</b> · ${fmt(dc.cost_est_eur/dc.kwh_km*100,1)} cént/km</span>` : "";
     return `<article class="day">
-      <div class="dayhead"><span class="d">${date}</span>${ts.length ? `<button class="btn fichab" type="button" data-day="${d}" aria-label="Ficha de viaje del ${date}">Ficha</button>` : ""}<span class="km">${fmt(km,1)}<small>km</small></span></div>
+      <div class="dayhead"><span class="d">${date}</span>${ts.length ? `<button class="btn fichab" type="button" data-day="${safeKey(d)}" aria-label="Ficha de viaje del ${date}">Ficha</button>` : ""}<span class="km">${fmt(km,1)}<small>km</small></span></div>
       <div class="chips">${chips}${costChip}</div>
       <div class="tl" role="img" aria-label="Viajes y cargas a lo largo del día">${items.map(i => i.bar).join("")}</div>
       <div class="hours"><span>0 h</span><span>6 h</span><span>12 h</span><span>18 h</span><span>24 h</span></div>
@@ -159,7 +163,7 @@ function renderSummary(e, k, ins, months){
     stat(fmt(d.saving_eur,0), "€", `ahorro vs. ${ds.short} · 30 días`),
     stat(fmt(life.saving_eur,0), "€", `ahorro vs. ${ds.short} · desde nuevo`),
     stat(fmt(cur && cur.cost_est_eur,2), "€", `gasto en ${cur ? new Date(cur.period + "-01T12:00").toLocaleDateString("es-ES",{month:"long"}) : "este mes"} · ${fmt(cur && cur.km)} km`),
-    stat(fmt(d.range_full_km), "km", `al 100 % · ${fmt(d.range_full_km*limit/100)} km al ${limit} %`),
+    stat(fmt(d.range_full_km), "km", `al 100 % · ${fmt(d.range_full_km*limit/100)} km al ${fmt(limit)} %`),
     stat(p ? fmt(p.km_year) : "–", "km/año", p ? `${fmt(p.km_per_day)} km/día desde el ${dday(p.since)}` : "proyección"),
   ].join("");
 }
@@ -202,9 +206,9 @@ let histChart;
 const hist = {};   // /api/history por agrupación, se pide una sola vez
 async function renderHist(group){
   document.querySelectorAll("main .tabs button").forEach(b => b.setAttribute("aria-pressed", b.dataset.g === group));
-  let h = await (hist[group] ??= j("/api/history?group=" + group));
+  let h = await histOf(group);
   if (group === "day") h = h.slice(-31);
-  $("hist").innerHTML = h.length ? h.slice().reverse().map(r => `<tr><td>${r.period}</td><td class="n">${fmt(r.km,1)}</td><td class="n">${fmt(r.trips)}</td><td class="n">${fmt(r.drive_min/60,1)}</td><td class="n">${fmt(r.kwh_100,1)}</td><td class="n">${fmt(r.l_100,2)}</td><td class="n">${fmt(r.cost_est_eur,2)}</td><td class="n">${fmt(r.charged_kwh,1)}</td><td class="n">${fmt(r.cost_eur,2)}</td></tr>`).join("")
+  $("hist").innerHTML = h.length ? h.slice().reverse().map(r => `<tr><td>${safeKey(r.period)}</td><td class="n">${fmt(r.km,1)}</td><td class="n">${fmt(r.trips)}</td><td class="n">${fmt(r.drive_min/60,1)}</td><td class="n">${fmt(r.kwh_100,1)}</td><td class="n">${fmt(r.l_100,2)}</td><td class="n">${fmt(r.cost_est_eur,2)}</td><td class="n">${fmt(r.charged_kwh,1)}</td><td class="n">${fmt(r.cost_eur,2)}</td></tr>`).join("")
     : `<tr><td colspan="9" class="empty">Sin datos todavía.</td></tr>`;
   if (histChart) histChart.destroy();
   histChart = kmChart($("histChart"), h.map(r => r.period), h, C("--charge"));
@@ -327,18 +331,29 @@ async function repTab(p){
   document.querySelectorAll("#report .tabs button").forEach(b => b.setAttribute("aria-pressed", b.dataset.p === p));
   const sel = $("repkey"); sel.hidden = p === "all" || p === "trip"; sel.replaceChildren();
   $("reptrip").hidden = p !== "trip";
+  const today = new Date().toISOString().slice(0,10);
+  $("repfrom").max = $("repto").max = today;
   if (p === "trip") {
     if (!$("repfrom").value) {   // por defecto, el último día con viajes
-      const h = await (hist.day ??= j("/api/history?group=day")), last = h.filter(r => r.km > 0).pop();
+      const h = await histOf("day"), last = h.filter(r => r.km > 0).pop();
       $("repfrom").value = $("repto").value = last ? last.period : new Date().toISOString().slice(0,10);
     }
   } else if (p !== "all") {
-    const h = await (hist[p] ??= j("/api/history?group=" + p));
+    const h = await histOf(p);
     h.slice().reverse().forEach(r => sel.add(new Option(periodLabel(p, r.period), r.period)));   // el más reciente primero
   }
   await renderReport();
 }
 async function renderReport(){
+  try { await drawReport(); }
+  catch (e) {
+    console.warn("Informe no pintado:", e);
+    $("reptitle").textContent = repPeriod === "trip"
+      ? "No se ha podido hacer la ficha: revisa las fechas (como mucho 92 días)" : "No se ha podido cargar el informe; prueba en un rato";
+    $("repprint").disabled = true;
+  }
+}
+async function drawReport(){
   const p = repPeriod;
   if (p === "trip" && $("repto").value < $("repfrom").value) $("repto").value = $("repfrom").value;
   const key = p === "trip" ? `${$("repfrom").value}_${$("repto").value}` : $("repkey").value;
@@ -456,7 +471,7 @@ async function load(){
     const v = snaps.map(s => s.soc).filter(x => x != null);
     if (v.length) $("socChart").setAttribute("aria-label", `Batería de los últimos 7 días: entre ${fmt(Math.min(...v))} % y ${fmt(Math.max(...v))} %, ahora ${fmt(v[v.length-1])} %.`);
   });
-  part(snaps)(() => new Chart($("socChart"), {
+  if (typeof Chart !== "undefined") part(snaps)(() => new Chart($("socChart"), {
     type:"line",
     data:{labels:snaps.map(s => dt(s.ts)), datasets:[{data:snaps.map(s => s.soc), borderColor:C("--charge"), borderWidth:2, pointRadius:snaps.length < 20 ? 3 : 0, tension:.25, fill:false}]},
     options:{maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{y:{min:0,max:100,ticks:{callback:v => v + "%"}}, x:{ticks:{maxTicksLimit:7}}}}

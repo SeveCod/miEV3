@@ -25,7 +25,18 @@ def grid_eur(kwh_batt):
 
 SOC_MIN_KM, SOC_MIN_SEGMENTS = 300, 2
 
+_soc_cache: dict = {}
+
 def soc_factor():
+    """Calibración (ver _soc_factor), recalculada solo si hay lecturas nuevas o cambia la batería:
+    recorre toda la historia y el panel la pide varias veces por carga."""
+    key = (tuple(rows("SELECT COUNT(*) n, MAX(ts) t FROM kia_snapshots")[0].values()),
+           config.BATTERY_KWH, config.DB_PATH)
+    if _soc_cache.get("key") != key:
+        _soc_cache.update(key=key, value=_soc_factor())
+    return dict(_soc_cache["value"])
+
+def _soc_factor():
     """Batería gastada (ΔSoC × BATTERY_KWH) / contador de Kia, en tramos sin carga de toda la historia.
     El contador se queda corto (en un Kia EV3 se midió ×1,30); un factor global vale por día solo aproximado."""
     bat = kia = km = 0.0
@@ -72,13 +83,13 @@ def utc_span(first, last):
         .isoformat(timespec="seconds")
     return at(first), at(last + timedelta(days=1))
 
-def aggregate(group, first=date.min, last=date.max, factor=None):
+def aggregate(group, first=None, last=None, factor=None):
     """km y tiempo de los viajes, consumo de daily_stats y cargas por periodo, entre dos días
     locales (date, ambos incluidos). Las cargas cuentan en el día en que terminan."""
     fmt = GROUPS[group]
-    if first > date.min:
+    if first is not None:
         a, b, (lo, hi) = first.strftime("%Y%m%d"), last.strftime("%Y%m%d"), utc_span(first, last)
-    else:   # sin límites: ninguna fecha cae fuera de "" … "~"
+    else:   # sin límites (None, no date.min: el año 1 es una fecha como otra): "" … "~"
         a, b, lo, hi = "", "~", "", "~"
     key = lambda dt: dt.strftime(fmt)
     out = {}
@@ -131,10 +142,11 @@ def week_text():
     """Resumen de los últimos 7 días locales (hoy incluido): aviso del domingo y /semana del bot."""
     last = datetime.now(config.LOCAL_TZ).date()
     _, t, _ = period_totals("day", last - timedelta(days=6), last)
+    from notify import num
     ref = fuel()
     lines = [f"📊 Semana · {config.CAR_NAME}",
-             f"{t['km']:.0f} km · {t['trips']} viajes · {t['charges']} cargas ({t['charged_kwh']:.0f} kWh, {t['cost_eur']:.2f} €)"]
+             f"{num(t['km'])} km · {t['trips']} viajes · {t['charges']} cargas ({num(t['charged_kwh'])} kWh, {num(t['cost_eur'], 2)} €)"]
     if t["kwh_100"] is not None:
-        lines.append(f"{t['kwh_100']:.1f} kWh/100 km · ~{t['cost_est_eur']:.2f} € en luz · "
-                     f"ahorro ~{t['saving_eur']:.2f} € frente a {ref['short']}")
+        lines.append(f"{num(t['kwh_100'], 1)} kWh/100 km · ~{num(t['cost_est_eur'], 2)} € en luz · "
+                     f"ahorro ~{num(t['saving_eur'], 2)} € frente a {ref['short']}")
     return "\n".join(lines)

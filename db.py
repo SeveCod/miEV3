@@ -1,3 +1,5 @@
+"""Esquema SQLite, migraciones numeradas (PRAGMA user_version), modo WAL y estado clave-valor
+(tabla state) compartido por el colector, el hilo del bot y la API."""
 import logging, os, sqlite3, time
 from contextlib import contextmanager
 from datetime import datetime, timezone

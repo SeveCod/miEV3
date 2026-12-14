@@ -12,8 +12,8 @@ ni instalarle nada.
   Si la app no lo ve, MiEV3 tampoco.
 - Usa la cuenta **principal** del coche, la que lo dio de alta. Las cuentas invitadas pueden no
   tener acceso a todos los datos (*sin verificar*).
-- Apunta el **PIN** de la app y ponlo en `KIA_PIN`. La librería lo recibe al conectar, aunque
-  MiEV3 no manda órdenes al coche (*sin verificar* si es obligatorio para solo leer).
+- Apunta el **PIN** de la app y ponlo en `KIA_PIN`. Para solo leer quizá no haga falta (*sin
+  verificar*), pero el control de carga opcional lo usa para parar y reanudar la carga.
 
 ## 2. Rellenar el `.env`
 
@@ -57,6 +57,8 @@ Qué hacer, en este orden:
 3. **Actualiza MiEV3** (ver «Actualizar» en el README): las versiones nuevas traen la librería al
    día. Si aún no hay versión de MiEV3 con el arreglo, instala la última librería sin tocar
    ficheros del repo: `venv/bin/pip install -U hyundai_kia_connect_api && pm2 restart miev3-api miev3-collector`.
+   Ojo: el siguiente `./install.sh` vuelve a la versión fijada en `requirements.lock`; si tras
+   actualizar MiEV3 el login vuelve a fallar, repite este paso hasta que salga una versión con el arreglo.
 4. Algunas cuentas europeas piden un **refresh token** en lugar de la contraseña, o una
    verificación por código (OTP). Cómo sacarlo lo explica el README de la librería: ponlo en
    `KIA_PASSWORD`. MiEV3 no guarda la sesión, así que cada reinicio vuelve a iniciar sesión.
@@ -66,6 +68,8 @@ Qué hacer, en este orden:
 - **Los datos no son en directo.** MiEV3 lee el último estado que el coche subió a la nube.
   Por lo observado en un EV3, el coche lo sube al apagarse y durante la carga, así que el dato
   puede tener minutos u horas. El panel enseña siempre la hora del dato («Dato del coche: …»).
+- **Solo se lee.** La única excepción es el control de carga opcional, que manda parar y
+  reanudar la carga ([control-carga.md](control-carga.md)).
 - **Nunca se fuerza al coche a actualizar.** Despertarlo gasta la batería de 12 V y el cupo
   diario de llamadas de la cuenta (el límite exacto no está publicado). Por eso el mínimo es una
   lectura cada 30 minutos, y el ajuste no deja bajarlo.
@@ -90,7 +94,7 @@ Qué hacer, en este orden:
 | Pide OTP o código | Cuenta con verificación adicional | Refresh token (README de la librería) |
 | «La cuenta no tiene ningún coche» | El coche no está en esa cuenta, o la región o la marca son incorrectas | Revisa la app, `CAR_REGION` y `CAR_BRAND` |
 | Lee otro coche de la cuenta | La cuenta tiene varios | Pon su VIN en `CAR_VIN` (el log del colector lista los que hay) |
-| El panel dice «Aún no hay lecturas» | El colector no está arrancado o falla | `pm2 logs miev3-collector` |
-| Aviso «⚠️ sin datos del coche» | Login roto o nube caída | Punto 4; si la app del móvil tampoco va, es la nube |
-| Los viajes de hoy no salen | Se descargan a las 23:45 | Espera a esa hora |
+| El panel dice «Todavía no hay datos de tu coche» | El colector no está arrancado o falla | `pm2 logs miev3-collector` |
+| Aviso «⚠️ (nombre): sin datos desde hace N h» | Login roto o nube caída | Punto 4; si la app del móvil tampoco va, es la nube |
+| Los viajes de hoy no salen | Se descargan a las 23:45 (y se repasan a las 00:15) | Espera a esa hora |
 | Batería con hora antigua | El coche no ha subido estado (aparcado y dormido) | Normal: se actualiza al usarlo o cargarlo |

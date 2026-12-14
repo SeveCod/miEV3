@@ -27,6 +27,9 @@ bot.py             comandos de Telegram (/estado, /cargas, /viajes, /semana): hi
 db.py              esquema SQLite (WAL, timeout 15 s) y migraciones idempotentes; set_states = varias claves en una transacción
 static/index.html  panel e informes (HTML + CSS); static/app.js su JS (sin compilación, Chart.js por CDN con SRI); PDF = imprimir del navegador
 scripts/seed_demo.py  base de datos de demostración
+scripts/lock.sh    regenera requirements.lock (hashes) desde requirements.txt
+v2c_agent.py       agente del Trydan para la red de casa (https obligatorio hacia el VPS)
+docs/adr/          decisiones de diseño (cola de órdenes antes de los comandos remotos: 0001)
 ```
 
 ## Reglas
@@ -47,7 +50,10 @@ scripts/seed_demo.py  base de datos de demostración
 - **Robustez:** los fallos del coche o del aviso se registran y el colector sigue. Usar `getattr`
   defensivo, porque los atributos de la librería cambian entre versiones.
 - **Login UE roto:** antes de tocar credenciales, mirar las releases e issues de la librería y
-  subir la versión fijada en `requirements.txt` (nueva versión de MiEV3: `VERSION` + `CHANGELOG.md`).
+  subir la versión fijada en `requirements.txt` y regenerar `requirements.lock` con `scripts/lock.sh`
+  (nueva versión de MiEV3: `VERSION` + `CHANGELOG.md`).
+- **Dependencias:** `requirements.txt` dice qué rangos se aceptan; `requirements.lock` (hashes, lo usa
+  `install.sh`) es lo que se instala. Cambiar uno sin regenerar el otro lo caza la CI.
 - **Esquema:** un cambio de tablas es una migración nueva al final de `db.MIGRATIONS`; nunca
   editar las existentes. INSERT siempre con nombres de columna.
 - **Web:** nada de JS en línea (la CSP lo bloquea): todo va en `static/app.js`.

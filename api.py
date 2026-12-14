@@ -1,4 +1,5 @@
-"""API + panel web. Protegido con usuario/contraseña (incluye ubicación del coche)."""
+"""API + panel web. Protegido con usuario/contraseña (incluye ubicación del coche) o, tras un proxy
+que ya autentica, con la cabecera X-Portal-Token. /ingest/v2c va aparte, con su X-Token."""
 import json, logging, math, re, secrets, threading, time
 from pathlib import Path
 from datetime import date, datetime, timedelta, timezone
@@ -79,10 +80,14 @@ def img(name: str):
         raise HTTPException(404)
     return FileResponse(f)
 
+V2C_FRESH_MIN = 15
+
 @app.get("/api/status", dependencies=[Depends(auth)])
 def status():
     last = stats.rows("SELECT * FROM kia_snapshots ORDER BY ts DESC LIMIT 1")
-    v2c = stats.rows("SELECT * FROM v2c_readings ORDER BY ts DESC LIMIT 1")
+    # Trydan «ahora» solo con una lectura de los últimos V2C_FRESH_MIN: una de hace días engaña
+    fresh = (datetime.now(timezone.utc) - timedelta(minutes=V2C_FRESH_MIN)).isoformat(timespec="seconds")
+    v2c = stats.rows("SELECT * FROM v2c_readings WHERE ts >= ? ORDER BY ts DESC LIMIT 1", fresh)
     since = None
     if last and last[0]["charging"]:
         try:
@@ -108,8 +113,8 @@ def charge_sessions(limit: int = Query(50, ge=1, le=1000)):
 
 @app.get("/api/trips", dependencies=[Depends(auth)])
 def trips(days: int = Query(30, ge=1, le=3650)):
-    return stats.rows("SELECT * FROM trips WHERE day >= strftime('%Y%m%d', 'now', 'localtime', ?) "
-                "ORDER BY day DESC, start_time DESC", f"-{days} days")
+    first = (datetime.now(config.LOCAL_TZ).date() - timedelta(days=days)).strftime("%Y%m%d")
+    return stats.rows("SELECT * FROM trips WHERE day >= ? ORDER BY day DESC, start_time DESC", first)
 
 @app.get("/api/efficiency", dependencies=[Depends(auth)])
 def efficiency():
@@ -118,7 +123,7 @@ def efficiency():
     f = cal["soc_factor"]
     last = stats.rows("SELECT * FROM daily_stats WHERE distance_km > 0 AND total_wh > 0 ORDER BY day DESC LIMIT 1")
     # Ventana de 30 días que termina en el último día con datos
-    end = last[0]["day"] if last else datetime.now().strftime("%Y%m%d")
+    end = last[0]["day"] if last else datetime.now(config.LOCAL_TZ).strftime("%Y%m%d")
     since = (stats.day(end) - timedelta(days=30)).strftime("%Y%m%d")
     d30 = stats.rows("""SELECT SUM(total_wh) wh, SUM(distance_km) km, SUM(engine_wh) engine_wh,
                   SUM(climate_wh) climate_wh, SUM(electronics_wh) electronics_wh,
@@ -251,6 +256,8 @@ def _ingest_ts(v):
     t = datetime.fromisoformat(str(v))
     if t.tzinfo is None:
         raise ValueError("ts sin zona horaria")
+    if t > datetime.now(timezone.utc) + timedelta(minutes=10):   # margen para relojes desajustados
+        raise ValueError("ts en el futuro")
     return t.astimezone(timezone.utc).isoformat(timespec="seconds")
 
 def _num(v):

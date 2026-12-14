@@ -1,4 +1,6 @@
-"""Colector: coche cada N minutos, viajes diarios y resumen semanal por aviso."""
+"""Colector: coche cada N minutos (único login de Kia), control de carga opcional, viajes del día
+(23:45 y repaso a las 00:15), borrado de ubicaciones antiguas, resumen semanal y el hilo de los
+comandos de Telegram."""
 import logging, threading, time
 from datetime import datetime, timedelta, timezone
 import bot, config, control, db, sessions, settings, stats
@@ -77,7 +79,7 @@ def purge_locations(now=None) -> int:
     """Borra lat/lon de las lecturas más viejas que LOCATION_RETENTION_DAYS (0 = nunca). Una vez
     al día. Devuelve las lecturas tocadas."""
     days = config.LOCATION_RETENTION_DAYS
-    today = (now or datetime.now()).strftime("%Y%m%d")
+    today = (now or datetime.now(config.LOCAL_TZ)).strftime("%Y%m%d")
     if days <= 0 or db.get_state("purge_day") == today:
         return 0
     cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat(timespec="seconds")
@@ -99,7 +101,7 @@ def trips_tick(now):
 
 def weekly_summary():
     """Resumen de la semana con las mismas fórmulas que el panel y los informes. Devuelve si el aviso llegó."""
-    return notify(stats.week_text(), "INFO", event_id=f"miev3:semana:{datetime.now().strftime('%G-%V')}")
+    return notify(stats.week_text(), "INFO", event_id=f"miev3:semana:{datetime.now(config.LOCAL_TZ).strftime('%G-%V')}")
 
 def kia_tick():
     """Lee el coche y procesa la lectura. Solo un fallo al LEER cuenta para el aviso de «coche sin
@@ -114,11 +116,14 @@ def kia_tick():
     kia_health(True)
     try:
         save_snapshot(snap)
-        save_daily_stats(kia.daily_stats(v))
         sessions.process(snap)
         logging.info("Kia SoC %s%% cargando=%s", snap["soc"], snap["charging"])
     except Exception:
         logging.exception("Error procesando la lectura del coche")
+    try:   # aparte: un fallo aquí no debe saltarse las cargas de esta lectura
+        save_daily_stats(kia.daily_stats(v))
+    except Exception:
+        logging.exception("Error guardando el consumo diario")
 
 def run():
     db.init()
@@ -138,7 +143,7 @@ def run():
             settings.load()  # ajustes cambiados en el panel, sin reiniciar
         except Exception as e:
             logging.error("Error leyendo ajustes: %s", e)
-        now = datetime.now()
+        now = datetime.now(config.LOCAL_TZ)   # hora del coche (TZ), no la del sistema
         if time.time() - last_kia >= config.KIA_INTERVAL_MIN * 60:
             last_kia = time.time()
             try:

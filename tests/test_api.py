@@ -218,3 +218,47 @@ def test_contrasena_sigue_valiendo_con_portal_configurado(client, monkeypatch):
     import config
     monkeypatch.setattr(config, "PORTAL_TOKEN", PORTAL)
     assert client.get("/api/status").status_code == 200
+
+
+def test_ficha_con_el_ano_1_no_es_todo_el_historico(client):
+    """date.min se usaba como «sin límites»: pedir el año 1 devolvía toda la historia."""
+    r = client.get("/api/report?period=trip&key=0001-01-01_0001-01-02").json()
+    assert r["totals"]["km"] == 0 and r["rows"] == []
+
+
+def test_carga_que_acaba_tras_medianoche_local_pero_no_utc(client):
+    """23:30 UTC del 11/10 = 01:30 del 12/10 en Madrid: cuenta el 12 (día local), no el 11 (UTC)."""
+    import db
+    with db.conn() as c:
+        c.execute("INSERT INTO charge_sessions (start_ts,end_ts,soc_start,soc_end,kwh_est,cost_eur,source) "
+                  "VALUES ('2026-10-11T21:00:00+00:00','2026-10-11T23:30:00+00:00',50,60,6.5,0.8,'kia_soc')")
+    assert client.get("/api/sessions?limit=1").json()[0]["day"] == "20261012"
+    d = {r["period"]: r for r in client.get("/api/history?group=day").json()}
+    assert d["2026-10-12"]["charges"] == 1
+
+
+def test_trydan_viejo_no_es_ahora(client):
+    import db
+    from datetime import datetime, timedelta, timezone
+    viejo = (datetime.now(timezone.utc) - timedelta(days=2)).isoformat(timespec="seconds")
+    with db.conn() as c:
+        c.execute("INSERT INTO v2c_readings (ts, charge_power_w) VALUES (?, 3000)", (viejo,))
+    assert client.get("/api/status").json()["v2c"] is None
+    with db.conn() as c:
+        c.execute("INSERT INTO v2c_readings (ts, charge_power_w) VALUES (?, 3500)", (db.utcnow(),))
+    assert client.get("/api/status").json()["v2c"]["charge_power_w"] == 3500
+
+
+def test_calibracion_se_recalcula_con_lecturas_nuevas(client):
+    import db, stats
+    a = stats.soc_factor()
+    assert stats.soc_factor() == a                     # en caché
+    with db.conn() as c:                               # 2 tramos de 200 km sin cargar: calibra
+        for i, (ts, soc, odo, tc) in enumerate([("2026-10-12T07:00:00+00:00", 90, 2000, 200000),
+                                                ("2026-10-12T08:00:00+00:00", 90, 2000, 200000),
+                                                ("2026-10-12T20:00:00+00:00", 50, 2200, 222000),
+                                                ("2026-10-13T08:00:00+00:00", 90, 2200, 222000),
+                                                ("2026-10-13T20:00:00+00:00", 50, 2400, 244000)]):
+            c.execute("INSERT INTO kia_snapshots (ts,soc,charging,odometer,total_consumed_wh) VALUES (?,?,?,?,?)",
+                      (ts, soc, 1 if i in (0, 3) else 0, odo, tc))
+    assert stats.soc_factor()["soc_segments"] != a["soc_segments"]
