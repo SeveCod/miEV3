@@ -41,8 +41,11 @@ A 0,15 €/kWh, la carga sale por **3,89 €**.
 - La **eficiencia** es la parte de la energía que sale del enchufe y acaba en la batería. En
   carga AC doméstica suele estar entre 0,85 y 0,92, y es peor a poca potencia. Si tienes un
   contador o el V2C Trydan, compara sus kWh con los estimados y ajústala.
-- Si defines tu casa (latitud, longitud y radio), el aviso dice «🏠 Casa»; si no, da las
-  coordenadas.
+- Si defines tu casa (latitud, longitud y radio), el aviso dice «🏠 Casa» para las cargas dentro
+  del radio; las de fuera (y todas, si no la defines) llevan las coordenadas.
+- **Cargas que cruzan la medianoche:** en el recorrido diario se dibujan en los dos días, pero
+  cuentan (número, kWh y €) solo en el día en que terminan, igual que en el histórico, los
+  informes y la ficha de viaje.
 
 ## Consumo real
 
@@ -91,7 +94,8 @@ de aceite, impuestos, seguro ni la diferencia de precio de compra.
 
 ## Informes
 
-Semana (de lunes a domingo), mes o histórico completo. Se calculan con las mismas fórmulas que el
+Semana (de lunes a domingo), mes, viaje (del día que elijas al que elijas, hasta 92) o histórico
+completo. Se calculan con las mismas fórmulas que el
 panel:
 
 - **km, viajes y horas:** suma de los viajes del periodo.
@@ -130,9 +134,6 @@ la proyección de km al año.
   En ese caso se mantiene el estado anterior para no cerrar una carga en falso.
 - **Otros modelos y regiones:** solo se ha probado con Kia en Europa.
 - **Agente del V2C Trydan:** el endpoint y los campos dependen del firmware.
-- **Cargas que cruzan la medianoche:** en el recorrido diario se dibujan en los dos días, pero
-  cuentan (número, kWh y €) solo en el día en que terminan, igual que en el histórico, los
-  informes y la ficha de viaje.
 
 ## Cómo terminó cada carga
 

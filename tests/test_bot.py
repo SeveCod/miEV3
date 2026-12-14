@@ -53,7 +53,7 @@ def test_cargas_y_viajes(bot):
         c.executemany("INSERT INTO trips (day,start_time,distance_km) VALUES (?,?,?)",
                       [(today, "080000", 12.5), (today, "180000", 10), ("20200101", "080000", 99)])
     t = bot.handle(msg("/cargas"))
-    assert "14/12 23:03–05:10 · 38 → 80 % ⚠️ · 27,2 kWh · 3,48 €" in t
+    assert "13/12 23:03–14/12 05:10 · 38 → 80 % ⚠️ · 27,2 kWh · 3,48 €" in t   # cruza medianoche
     v = bot.handle(msg("/viajes"))
     assert "22,5 km · 2 viajes" in v and "Total: 22,5 km" in v and "99" not in v
 

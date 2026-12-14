@@ -4,7 +4,8 @@ Hay dos sitios para configurar MiEV3:
 
 - **⚙ Ajustes en el panel:** lo que cambia con el uso (precios, consumo, umbrales…). Se guarda en
   la base de datos, se aplica sin reiniciar y tiene prioridad sobre el `.env`.
-- **Fichero `.env`:** credenciales, contraseñas, tokens, puerto y región. Si cambias algo aquí,
+- **Fichero `.env`:** credenciales, contraseñas, tokens, puerto y región. Excepción: el bot de
+  Telegram (token, chat_id y comandos) también se configura en el panel; ver abajo. Si cambias algo aquí,
   ejecuta `pm2 restart miev3-api miev3-collector --update-env`. También da el valor inicial de los ajustes del panel.
 
 Si escribes un valor fuera de rango, el panel avisa y no guarda **ningún** cambio de ese envío.
@@ -50,6 +51,23 @@ Notas:
 - Para sacar las coordenadas de casa, haz clic derecho sobre tu casa en Google Maps; el primer
   número es la latitud.
 
+## Telegram (panel o `.env`)
+
+En **⚙ Ajustes → Telegram** o en `.env`. Lo guardado en el panel manda sobre el `.env`:
+
+| Ajuste | Variable | Notas |
+|---|---|---|
+| Token del bot | `TELEGRAM_BOT_TOKEN` | El de @BotFather. El panel no lo vuelve a mostrar: vacío = conservarlo; «-» = borrarlo, **también el del `.env`** (para volver a él, ver «Volver a los valores del `.env`») |
+| Tu chat_id | `TELEGRAM_CHAT_ID` | Solo se avisa y se contesta a este chat. Vaciarlo en el panel también anula el del `.env` |
+| Contestar a comandos | `TELEGRAM_COMMANDS` | 1 (por defecto) o 0. Ponlo a «No» si otro programa ya lee este bot |
+
+«Enviar mensaje de prueba» usa lo **ya guardado**: guarda primero.
+
+**Un bot, un programa.** Telegram solo deja a un programa leer los mensajes de cada bot. Si
+reutilizas un bot que ya usa otro programa, MiEV3 le quitaría mensajes (al arrancar descarta los
+pendientes): crea un bot solo para MiEV3 o pon «Contestar a comandos: No». Los avisos se envían
+igual en los dos casos.
+
 ## Solo en `.env`
 
 | Variable | Para qué sirve |
@@ -58,10 +76,9 @@ Notas:
 | `CAR_REGION` | 1 Europa, 2 Canadá, 3 EE. UU., 4 China, 5 Australia… (solo probado: 1) |
 | `CAR_BRAND` | 1 Kia, 2 Hyundai, 3 Genesis (solo probado: 1) |
 | `CAR_VIN` | Solo con varios coches en la cuenta: el VIN del que se lee. Vacío = el primero (el log lista los VIN) |
-| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Avisos por Telegram. También en ⚙ Ajustes → Telegram, que manda sobre `.env`; el token no se vuelve a mostrar («-» lo borra) |
-| `TELEGRAM_COMMANDS` | Comandos `/estado`, `/cargas`, `/viajes`, `/semana` (1, por defecto). 0 si otro programa ya lee este bot. También en Ajustes |
-| `NOTIFY_URL`, `NOTIFY_SECRET`, `NOTIFY_DRY_RUN` | Avisos por webhook propio (si no hay Telegram) |
+| `NOTIFY_URL`, `NOTIFY_SECRET`, `NOTIFY_DRY_RUN` | Avisos por webhook propio (si no hay Telegram). Formato en el README («Avisos») |
 | `DASH_USER`, `DASH_PASS` | Acceso al panel. `DASH_PASS` necesita 8 caracteres o más, sin ñ ni tildes; si no, no entra nadie |
+| `PORTAL_TOKEN` | Opcional, solo si el panel va detrás de un proxy que ya autentica (p. ej. Cloudflare Access): si el proxy envía la cabecera `X-Portal-Token` con este valor (32 caracteres o más), se entra sin contraseña. El proxy **debe** quitar esa cabecera de las peticiones de fuera. Vacío = siempre contraseña |
 | `API_PORT` | Puerto local del panel (8090) |
 | `INGEST_TOKEN` | Token que debe enviar el agente del V2C Trydan (16 caracteres o más; vacío = ingesta desactivada) |
 | `HA_URL`, `HA_TOKEN`, `HA_POWER_ENTITY` | Home Assistant para el control de carga (opcional; vacío = apagado) |
@@ -78,3 +95,5 @@ bórralo de la base de datos y reinicia:
 sqlite3 miev3.db "DELETE FROM settings WHERE k='PRICE_EUR_KWH'"
 pm2 restart miev3-api miev3-collector
 ```
+
+Lo mismo para Telegram: `k='TELEGRAM_BOT_TOKEN'`, `'TELEGRAM_CHAT_ID'` o `'TELEGRAM_COMMANDS'`.
