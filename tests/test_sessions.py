@@ -48,8 +48,8 @@ def test_noche_del_21_10_es_una_sola_carga(env):
     assert len(avisos) == 1
     texto, urgencia, event_id = avisos[0]
     assert urgencia == "TODAY" and event_id == "miev3:carga:2026-10-21T18:18:53+00:00"
-    assert "61% → 90%" in texto and "~21.1 kWh" in texto and "~2.56 €" in texto
-    assert "0.121 €/kWh" in texto and "🏠 Casa" in texto and "20:18–05:19" in texto
+    assert "61% → 90%" in texto and "~21,1 kWh" in texto and "~2,56 €" in texto   # coma decimal
+    assert "0,121 €/kWh" in texto and "🏠 Casa" in texto and "20:18–05:19" in texto
 
 
 def test_pausa_larga_son_dos_cargas(env):
@@ -179,3 +179,12 @@ def test_motivo_fin_tabla():
     assert sessions.motivo_fin(50, "", "80") is None
     assert sessions.motivo_fin(50, "1", "") is None
     assert sessions.motivo_fin(50, "0", "") == "unplugged"
+
+
+def test_enchufado_desconocido_no_avisa_de_bateria_baja(env):
+    """plugged=None (la librería no lo sabe) no es «sin enchufar»."""
+    sessions, db, avisos = env
+    sessions.process(snap("2026-11-21T10:00:00+00:00", 12, False, plugged=None))
+    assert not [a for a in avisos if "🪫" in a[0]]
+    sessions.process(snap("2026-11-21T10:30:00+00:00", 12, False, plugged=False))
+    assert [a for a in avisos if "🪫" in a[0]]

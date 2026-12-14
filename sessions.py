@@ -9,7 +9,7 @@ Antes cada tramo era una sesión con su «Carga iniciada» y su «Carga terminad
 import logging, math
 from datetime import datetime
 import db, config
-from notify import notify
+from notify import notify, num
 
 
 def _minutos(desde: str, hasta: str) -> float:
@@ -103,8 +103,8 @@ def _cerrar_sesion():
     lugar = punto(db.get_state("session_lat"), db.get_state("session_lon"))
     limite = db.get_state("session_end_limit")
     motivo = motivo_fin(soc1, db.get_state("session_end_plugged"), limite)
-    texto = (f"✅ Carga terminada · {soc0:.0f}% → {soc1:.0f}% · ~{kwh:.1f} kWh · ~{cost:.2f} € "
-             f"({config.PRICE_EUR_KWH:.3f} €/kWh)\n{lugar} · {_hora(ts0)}–{_hora(ts1)}")
+    texto = (f"✅ Carga terminada · {soc0:.0f}% → {soc1:.0f}% · ~{num(kwh, 1)} kWh · ~{num(cost, 2)} € "
+             f"({num(config.PRICE_EUR_KWH, 3)} €/kWh)\n{lugar} · {_hora(ts0)}–{_hora(ts1)}")
     texto += _texto_motivo(motivo, soc1, limite, db.get_state("session_last_min"))
     import control   # aquí: control importa sessions
     try:   # el control de carga es opcional: un fallo suyo no impide guardar la carga
@@ -165,7 +165,8 @@ def process(snap: dict):
             v = snap.get(col)
             db.set_state(k, "" if v is None else v)
 
-    if soc <= config.LOW_SOC_ALERT and not snap["plugged"] and db.get_state("low_alert") != "1":
+    desenchufado = snap["plugged"] is not None and not snap["plugged"]   # None = no se sabe
+    if soc <= config.LOW_SOC_ALERT and desenchufado and db.get_state("low_alert") != "1":
         notify(f"🪫 Batería al {soc:.0f}% y sin enchufar · autonomía {snap['range_km']} km",
                "TODAY", event_id=f"miev3:bateria:{ts[:10]}")
         db.set_state("low_alert", "1")

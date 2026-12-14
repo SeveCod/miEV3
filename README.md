@@ -37,6 +37,16 @@ Conectar con el coche y peculiaridades de la API: [docs/conectar-api.md](docs/co
 Cómo se calcula cada cifra: [docs/como-funciona.md](docs/como-funciona.md).
 Cada ajuste explicado: [docs/ajustes.md](docs/ajustes.md).
 
+## Qué no hace
+
+- **Un solo precio de la luz.** No entiende tarifas por horas (2.0TD con P1/P2/P3, PVPC): si tienes
+  discriminación horaria, pon un precio medio.
+- **Las cargas fuera de casa** (públicas, rápidas) se valoran a tu precio de casa.
+- **No dibuja rutas** (la nube europea no las da) ni enseña el coche en directo: el dato puede
+  tener minutos u horas.
+- **No manda órdenes al coche** (clima, cierre…). Única excepción: el control de carga opcional.
+- **El Trydan solo se muestra:** sus kWh no sustituyen todavía a la estimación por % de batería.
+
 ## Requisitos
 
 - Una máquina encendida siempre (VPS, Raspberry Pi, mini PC) con **Linux o macOS**. En Windows,
@@ -65,7 +75,7 @@ sigue la [guía de conexión](docs/conectar-api.md).
 <details><summary>Instalación a mano</summary>
 
 ```bash
-python3 -m venv venv && venv/bin/pip install -r requirements.txt
+python3 -m venv venv && venv/bin/pip install --require-hashes -r requirements.lock
 cp .env.example .env && chmod 600 .env && nano .env   # cuenta del coche, contraseña del panel, Telegram
 venv/bin/python -c "from collectors import kia; print(kia.snapshot())"   # ¿lee el coche?
 ```
@@ -131,14 +141,14 @@ el móvil, «Compartir → Imprimir» o «Guardar como PDF», según el navegado
 - una gráfica y una tabla por día (semana, mes y viaje) o por mes (histórico), y la lista de viajes.
 
 **Ficha de viaje:** en **Viaje** eliges del primer al último día (hasta 92) y, si quieres, un
-nombre («Valencia–Sevilla»). También se abre con el botón **Ficha** de cada día del panel. Las
+nombre («Valencia–Sevilla»). También se abre con el botón **Ficha** de cada día con viajes del panel. Las
 cargas se valoran al precio de casa: si cargas en ruta, el coste real será mayor.
 
 ### Probarlo sin coche
 
 ```bash
 DB_PATH=demo.db venv/bin/python scripts/seed_demo.py           # 60 días inventados
-DB_PATH=demo.db DASH_PASS=demo-miev3 venv/bin/python api.py          # http://127.0.0.1:8090 (admin / demo-miev3)
+DB_PATH=demo.db DASH_PASS=demo-miev3 API_PORT=8091 venv/bin/python api.py   # http://127.0.0.1:8091 (admin / demo-miev3)
 ```
 
 ## Avisos
@@ -156,7 +166,8 @@ DB_PATH=demo.db DASH_PASS=demo-miev3 venv/bin/python api.py          # http://12
 
 **Comandos de Telegram:** con Telegram configurado, el bot contesta a `/estado` (batería,
 autonomía, carga), `/cargas` (las últimas 5), `/viajes` (km de los últimos 7 días), `/semana`
-(resumen) y `/ayuda`. Solo responde a tu `TELEGRAM_CHAT_ID` y lee la base de datos: nunca pide
+(resumen) y `/ayuda`. Solo responde en tu chat privado con el bot (`TELEGRAM_CHAT_ID`; si pones
+un grupo, recibe los avisos pero no contesta comandos) y lee la base de datos: nunca pide
 nada al coche. Telegram admite un solo programa leyendo cada bot: si este bot ya lo usa otro,
 pon **Contestar a comandos: No** en Ajustes (los avisos siguen llegando) o crea un bot solo para
 MiEV3. Se activa al guardar, sin reiniciar (en un minuto como mucho).
@@ -166,7 +177,7 @@ MiEV3. Se activa al guardar, sin reiniciar (en un minuto como mucho).
 Resumen; el detalle está en la [guía de conexión](docs/conectar-api.md).
 
 - El fabricante cambia a menudo el inicio de sesión europeo. Si el login falla y tus credenciales
-  están bien, **actualiza primero** `hyundai_kia_connect_api` (`requirements.txt`): casi siempre
+  están bien, **actualiza primero** `hyundai_kia_connect_api` (`requirements.txt` y `./scripts/lock.sh`): casi siempre
   ya está arreglado ahí.
 - Solo se lee el **estado en caché** y nunca se fuerza el refresco del coche: forzarlo gasta la
   batería de 12 V y el cupo diario de llamadas. Por eso el intervalo mínimo es de 30 minutos.
@@ -179,13 +190,16 @@ Resumen; el detalle está en la [guía de conexión](docs/conectar-api.md).
 El servidor normalmente no ve el cargador de casa. Para conectarlos:
 
 1. Da una IP fija al Trydan en el router.
-2. En un equipo de casa que esté siempre encendido, crea un `.env` con `TRYDAN_IP`,
-   `VPS_INGEST_URL=https://tu-dominio/ingest/v2c` e `INGEST_TOKEN` (el mismo que en el servidor).
-3. Ejecuta `python v2c_agent.py` (o arráncalo con pm2).
+2. En un equipo de casa que esté siempre encendido, instala `pip install requests python-dotenv`
+   y crea un `.env` con `TRYDAN_IP`, `VPS_INGEST_URL=https://tu-dominio/ingest/v2c` (tiene que ser
+   https: el token viaja en la cabecera), `INGEST_TOKEN` (el mismo que en el servidor) y, si
+   quieres, `V2C_INTERVAL_S` (segundos entre lecturas, 60).
+3. Ejecuta `python v2c_agent.py` (o arráncalo con pm2). Si el servidor rechaza el envío (p. ej.
+   403 por un token que no coincide), el agente lo dice en su log.
 
 **Sin verificar:** el endpoint `/RealTimeData` y los nombres de sus campos dependen del firmware.
 Compruébalo antes con `curl http://IP_DEL_TRYDAN/RealTimeData`. La tarjeta del Trydan solo aparece
-en el panel cuando llegan datos.
+en el panel con una lectura de los últimos 15 minutos.
 
 ## Privacidad
 
@@ -248,9 +262,13 @@ venv/bin/pytest            # usa coches simulados y bases de datos temporales, s
 Los tests corren también en GitHub Actions en cada push, incluida una prueba del panel en un
 navegador real. Para pasarla en local: `venv/bin/pip install playwright && venv/bin/python -m playwright install chromium`
 y `venv/bin/pytest tests/test_e2e.py` (sin Playwright, se salta). Estructura: `main.py` (colector),
-`api.py` (API y panel), `stats.py` (cálculos compartidos), `settings.py` (ajustes editables), `sessions.py` (cargas y avisos de
-batería), `collectors/kia.py` (lectura del coche), `notify.py` (avisos), `db.py` (esquema y
-migraciones), `static/index.html` y `static/app.js` (panel, sin compilación).
+`api.py` (API y panel), `stats.py` (cálculos compartidos), `settings.py` (ajustes editables),
+`config.py` (valores de `.env`), `sessions.py` (cargas y avisos de batería), `control.py` (control
+de carga con Home Assistant), `bot.py` (comandos de Telegram), `collectors/kia.py` (lectura del
+coche), `notify.py` (avisos), `db.py` (esquema y migraciones), `v2c_agent.py` (agente del Trydan,
+corre en casa), `static/index.html` y `static/app.js` (panel, sin compilación). Decisiones de
+diseño: [docs/adr/](docs/adr/). Dependencias: `requirements.txt` (rangos) y `requirements.lock`
+(versiones exactas con hashes; se regenera con `scripts/lock.sh`).
 
 ## Licencia
 

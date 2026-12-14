@@ -107,3 +107,15 @@ def test_clave_desconocida_no_pierde_el_snapshot(env, caplog):
     with db.conn() as c:
         assert c.execute("SELECT COUNT(*) FROM kia_snapshots").fetchone()[0] == 1
     assert "nueva_clave" in caplog.text
+
+
+def test_fallo_en_consumo_diario_no_salta_las_cargas(env, monkeypatch):
+    """Antes save_daily_stats iba antes que sessions.process en el mismo try: si fallaba, la
+    lectura no contaba para las cargas."""
+    import db, main, sessions
+    db.init()
+    procesadas = []
+    monkeypatch.setattr(main, "save_daily_stats", lambda rows: 1 / 0)
+    monkeypatch.setattr(sessions, "process", lambda snap: procesadas.append(snap["soc"]))
+    main.kia_tick()
+    assert procesadas == [47]

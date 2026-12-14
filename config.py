@@ -23,7 +23,7 @@ def _f(k, d, cast=float):
         logging.warning("%s=%r no es un número válido en .env; se usa %s", k, raw, d)
         return cast(float(d))
 
-# Valores de ejemplo publicados en .env.example: nunca valen como contraseña ni como token
+# Valores de ejemplo de versiones anteriores de .env.example: nunca valen como contraseña ni como token
 PLACEHOLDER_SECRETS = {"cambia_esto", "pon_un_token_largo_aleatorio"}
 DASH_PASS_MIN, INGEST_TOKEN_MIN = 8, 16
 
@@ -82,7 +82,7 @@ NOTIFY_URL = os.getenv("NOTIFY_URL", "")
 NOTIFY_SECRET = os.getenv("NOTIFY_SECRET", "")
 NOTIFY_DRY_RUN = os.getenv("NOTIFY_DRY_RUN", "") == "1"
 
-# --- Control de carga por consumo de la casa (opcional, experimental; ver docs/control-carga.md) ---
+# --- Control de carga por consumo de la casa (opcional; probado en Kia EV3 UE: docs/control-carga.md) ---
 # Home Assistant con un sensor de potencia de la casa SIN el cargador. Vacío = desactivado.
 HA_URL = os.getenv("HA_URL", "").strip().rstrip("/")
 HA_TOKEN = os.getenv("HA_TOKEN", "")
