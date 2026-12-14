@@ -140,8 +140,10 @@ DB_PATH=demo.db DASH_PASS=demo-miev3 venv/bin/python api.py          # http://12
 
 ## Avisos
 
-- **Telegram** (lo más fácil): crea un bot con @BotFather y pon `TELEGRAM_BOT_TOKEN`. Escríbele
-  algo y saca tu `TELEGRAM_CHAT_ID` de `https://api.telegram.org/bot<TOKEN>/getUpdates`.
+- **Telegram** (lo más fácil): crea un bot con @BotFather, escríbele algo y saca tu chat_id de
+  `https://api.telegram.org/bot<TOKEN>/getUpdates`. Pon el token y el chat_id en **⚙ Ajustes →
+  Telegram** (o en `.env`: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`) y pulsa **Enviar mensaje de
+  prueba**. El token no se vuelve a mostrar en el panel.
 - **Webhook propio:** si no hay Telegram y `NOTIFY_URL` tiene valor, se hace un POST JSON con
   `topic`, `urgency` (`TODAY` o `INFO`), `text`, `event_id` (sirve para deduplicar) y la cabecera
   `X-Notify-Secret`.
@@ -151,7 +153,8 @@ DB_PATH=demo.db DASH_PASS=demo-miev3 venv/bin/python api.py          # http://12
 autonomía, carga), `/cargas` (las últimas 5), `/viajes` (km de los últimos 7 días), `/semana`
 (resumen) y `/ayuda`. Solo responde a tu `TELEGRAM_CHAT_ID` y lee la base de datos: nunca pide
 nada al coche. Telegram admite un solo programa leyendo cada bot: si este bot ya lo usa otro,
-pon `TELEGRAM_COMMANDS=0` (los avisos siguen llegando) o crea un bot solo para MiEV3.
+pon **Contestar a comandos: No** en Ajustes (los avisos siguen llegando) o crea un bot solo para
+MiEV3. Se activa al guardar, sin reiniciar (en un minuto como mucho).
 
 ## ⚠️ Login en Europa y límites de la API
 

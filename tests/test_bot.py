@@ -8,7 +8,7 @@ def bot(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "DB_PATH", str(tmp_path / "t.db"))
     monkeypatch.setattr(config, "TELEGRAM_BOT_TOKEN", "123:abc")
     monkeypatch.setattr(config, "TELEGRAM_CHAT_ID", "42")
-    monkeypatch.setattr(config, "TELEGRAM_COMMANDS", True)
+    monkeypatch.setattr(config, "TELEGRAM_COMMANDS", "1")
     monkeypatch.setattr(config, "CAR_NAME", "Rayo")
     db.init()
     return bot
@@ -21,7 +21,7 @@ def msg(text, chat=42, uid=1):
 def test_activo_solo_con_token_chat_y_permiso(bot, monkeypatch):
     import config
     assert bot.activo()
-    monkeypatch.setattr(config, "TELEGRAM_COMMANDS", False)
+    monkeypatch.setattr(config, "TELEGRAM_COMMANDS", "0")
     assert not bot.activo()
 
 
@@ -69,21 +69,21 @@ def test_poll_salta_lo_pendiente_y_guarda_offset(bot, monkeypatch):
     monkeypatch.setattr(bot, "_api", lambda m, **p: calls.append(p) or queue.pop(0))
     monkeypatch.setattr(bot, "notify", lambda t, *a, **k: sent.append(t))
     bot.poll_once()                      # primera vez: se salta el /estado pendiente
-    assert db.get_state("tg_offset") == "8" and sent == []
+    assert db.get_state("tg_offset:123") == "8" and sent == []
     bot.poll_once()
-    assert calls[1]["offset"] == 8 and db.get_state("tg_offset") == "10"
+    assert calls[1]["offset"] == 8 and db.get_state("tg_offset:123") == "10"
     assert len(sent) == 1 and "Comandos de MiEV3" in sent[0]   # el del otro chat, ignorado
 
 
 def test_un_comando_que_falla_no_se_repite(bot, monkeypatch):
     import db
-    db.set_state("tg_offset", 5)
+    db.set_state("tg_offset:123", 5)
     sent = []
     monkeypatch.setattr(bot, "_api", lambda m, **p: [msg("/estado", uid=5)])
     monkeypatch.setitem(bot.HANDLERS, "estado", lambda: 1 / 0)
     monkeypatch.setattr(bot, "notify", lambda t, *a, **k: sent.append(t))
     bot.poll_once()
-    assert db.get_state("tg_offset") == "6" and "No he podido" in sent[0]
+    assert db.get_state("tg_offset:123") == "6" and "No he podido" in sent[0]
 
 
 def test_409_es_conflicto(bot, monkeypatch):

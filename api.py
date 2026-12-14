@@ -221,6 +221,20 @@ async def put_settings(req: Request):
         raise HTTPException(422, str(e))
     return settings.describe()
 
+@app.post("/api/telegram/test", dependencies=[Depends(auth)])
+def telegram_test(req: Request):
+    """Manda un mensaje de prueba con lo guardado en Ajustes. Exige JSON: desde otra web
+    necesitaría preflight CORS, que esta API no concede."""
+    if not req.headers.get("content-type", "").startswith("application/json"):
+        raise HTTPException(415)
+    if not (config.TELEGRAM_BOT_TOKEN and config.TELEGRAM_CHAT_ID):
+        raise HTTPException(422, "Falta el token del bot o tu chat_id: guárdalos primero.")
+    import notify
+    if not notify.notify(f"✅ {config.CAR_NAME}: MiEV3 conectado. Escribe /ayuda para ver los comandos.", "INFO"):
+        raise HTTPException(502, "Telegram no ha aceptado el mensaje: revisa el token y el chat_id "
+                                 "(y que le hayas escrito antes al bot). El detalle está en el log.")
+    return {"ok": True}
+
 def _ingest_ts(v):
     """Marca del agente en UTC ISO (como db.utcnow()); sin marca, la hora de llegada."""
     if v in (None, ""):

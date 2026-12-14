@@ -99,8 +99,9 @@ def kia_tick():
 def run():
     db.init()
     last_kia = 0
-    if bot.activo():   # comandos de Telegram: hilo aparte para contestar sin esperar a la vuelta
-        threading.Thread(target=bot.run, name="telegram", daemon=True).start()
+    # Comandos de Telegram: hilo aparte para contestar sin esperar a la vuelta; espera dormido
+    # mientras no haya token y chat (se pueden poner después en ⚙ Ajustes)
+    threading.Thread(target=bot.run, name="telegram", daemon=True).start()
 
     def refrescar():
         """Lectura extra que pide el control de carga: también cuenta como lectura programada."""

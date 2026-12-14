@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.5.1-beta (2026-12-14)
+
+- **Telegram desde ⚙ Ajustes:** token del bot, tu chat_id y «Contestar a comandos», sin tocar
+  `.env` ni reiniciar. El token no se vuelve a mostrar (vacío = conservarlo, «-» = borrarlo) y se
+  valida su forma. Botón **Enviar mensaje de prueba**. Los comandos se activan o se paran solos
+  al cambiar estos ajustes.
+- Esta versión incluye todo lo de la 0.5.0-beta, que no llegó a publicarse como release.
+
 ## 0.5.0-beta (2026-12-14)
 
 - **Comandos de Telegram:** el bot contesta a `/estado`, `/cargas`, `/viajes`, `/semana` y

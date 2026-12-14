@@ -3,9 +3,10 @@
 Se guardan en la tabla `settings` de SQLite y se superponen a los valores de .env en el
 módulo `config`, así el resto del código sigue leyendo `config.X`. La API los recarga al
 guardar y el colector en cada vuelta (una por minuto), sin reiniciar nada.
-Los secretos (credenciales, contraseñas, tokens) y el puerto NO están aquí: van en .env.
+Los secretos (credenciales, contraseñas, tokens) y el puerto van en .env. Única excepción: el
+token del bot de Telegram (kind "secret"), que se puede poner aquí y que describe() nunca devuelve.
 """
-import logging
+import logging, re
 from dataclasses import dataclass, asdict, field
 import config, db
 
@@ -35,6 +36,11 @@ CAR_COLORS = {
 
 
 LOAD_GROUP = "Control de carga (Home Assistant)"
+TG_GROUP = "Telegram"
+YES_NO = {"1": {"label": "Sí"}, "0": {"label": "No"}}
+# Token de @BotFather: «123456789:AA…» (id del bot, dos puntos y unos 35 caracteres)
+TG_TOKEN_RE = re.compile(r"\d{5,}:[A-Za-z0-9_-]{30,}")
+CLEAR = "-"   # en un campo secreto, borra el valor guardado
 
 
 @dataclass(frozen=True)
@@ -42,7 +48,7 @@ class Field:
     key: str
     label: str
     group: str
-    kind: str              # "text" | "float" | "int" | "coord" | "choice"
+    kind: str              # "text" | "float" | "int" | "coord" | "choice" | "secret" | "chatid"
     lo: float | None = None
     hi: float | None = None
     unit: str = ""
@@ -93,6 +99,14 @@ FIELDS = (
           help="Solo se controla una carga en casa que no pase de esta potencia; así nunca se toca "
           "un cargador público."),
     Field("LOAD_MAX_PAUSES", "Pausas como mucho por carga", LOAD_GROUP, "int", 1, 20),
+    Field("TELEGRAM_BOT_TOKEN", "Token del bot", TG_GROUP, "secret",
+          help="El que te da @BotFather al crear el bot. No se vuelve a mostrar; deja el campo vacío "
+          "para conservarlo o escribe «-» para borrarlo. Usa un bot solo para MiEV3."),
+    Field("TELEGRAM_CHAT_ID", "Tu chat_id", TG_GROUP, "chatid",
+          help="Escribe algo a tu bot y búscalo en api.telegram.org/bot<TOKEN>/getUpdates "
+          "(«chat»: {«id»: …}). Solo se avisa y se contesta a este chat."),
+    Field("TELEGRAM_COMMANDS", "Contestar a comandos", TG_GROUP, "choice", options=YES_NO,
+          help="/estado, /cargas, /viajes y /semana. «No» si otro programa ya usa este bot."),
 )
 BY_KEY = {f.key: f for f in FIELDS}
 
@@ -111,6 +125,16 @@ def _parse(f: Field, raw):
         return v
     if f.kind == "coord" and str(raw).strip() == "":
         return ""  # sin casa
+    if f.kind == "secret":
+        v = str(raw).strip()
+        if v in ("", CLEAR) or TG_TOKEN_RE.fullmatch(v):
+            return "" if v == CLEAR else v
+        raise ValueError(f"{f.label}: no parece un token de @BotFather (número:letras)")
+    if f.kind == "chatid":
+        v = str(raw).strip()
+        if v == "" or re.fullmatch(r"-?\d{1,20}", v):
+            return v
+        raise ValueError(f"{f.label}: tiene que ser un número (los grupos empiezan por -)")
     try:
         n = float(str(raw).replace(",", "."))
     except ValueError:
@@ -127,6 +151,8 @@ def _check_env():
     lleva al límite (KIA_INTERVAL_MIN=5 → 30) y una opción desconocida a la primera de la lista,
     con aviso en el log, para que un error de tecleo no tumbe el panel ni agote la API."""
     for f in FIELDS:
+        if f.kind == "secret":
+            continue   # el token de .env se usa tal cual (si es malo, lo dirá Telegram en el log)
         cur = getattr(config, f.key)
         try:
             setattr(config, f.key, _parse(f, cur))
@@ -135,8 +161,8 @@ def _check_env():
                 fixed = next(iter(f.options))
             elif f.kind in ("float", "int"):
                 fixed = _parse(f, min(max(float(cur), f.lo), f.hi))
-            elif f.kind == "coord":
-                fixed = ""                                   # sin casa
+            elif f.kind in ("coord", "chatid"):
+                fixed = ""                                   # sin casa / sin chat
             else:
                 fixed = str(cur).strip()[:int(f.hi)] or "Mi EV3"
             logging.warning("Valor de .env no válido (%s); se usa %r", e, fixed)
@@ -164,6 +190,9 @@ def save(data: dict):
     unknown = set(data) - set(BY_KEY)
     if unknown:
         raise ValueError(f"Ajustes desconocidos: {', '.join(sorted(unknown))}")
+    # Un secreto vacío = «no cambiar» (el formulario nunca lo recibe para devolverlo)
+    data = {k: v for k, v in data.items() if not (BY_KEY.get(k) and BY_KEY[k].kind == "secret"
+                                                   and str(v).strip() == "")}
     clean = {k: _parse(BY_KEY[k], v) for k, v in data.items()}
     with db.conn() as c:
         c.executemany("INSERT INTO settings(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v",
@@ -173,4 +202,10 @@ def save(data: dict):
 
 def describe() -> list[dict]:
     """Definición y valor actual de cada ajuste, para pintar el formulario."""
-    return [{**asdict(f), "value": getattr(config, f.key)} for f in FIELDS]
+    out = []
+    for f in FIELDS:
+        v = getattr(config, f.key)
+        # Un secreto nunca sale de la API: solo si está puesto
+        out.append({**asdict(f), "value": "" if f.kind == "secret" else v,
+                    **({"is_set": bool(v)} if f.kind == "secret" else {})})
+    return out

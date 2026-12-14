@@ -146,3 +146,39 @@ def test_colores_de_texto_legibles_en_todos_los_temas():
         for bg in (mix(c["paint"], "#0F1A1D", .07), mix(c["paint"], "#142226", .06)):
             for k in ("euro", "warn", "soft"):
                 assert ratio(dark[k], bg) >= 4.5, (k, "oscuro", c["label"])
+
+
+TOKEN = "123456789:AAH" + "x" * 32
+
+
+def test_token_de_telegram_se_guarda_pero_no_se_devuelve(client):
+    import config
+    r = client.put("/api/settings", json={"TELEGRAM_BOT_TOKEN": TOKEN, "TELEGRAM_CHAT_ID": "-100123"})
+    assert r.status_code == 200 and TOKEN not in r.text
+    assert config.TELEGRAM_BOT_TOKEN == TOKEN and config.TELEGRAM_CHAT_ID == "-100123"
+    got = {s["key"]: s for s in client.get("/api/settings").json()}
+    assert got["TELEGRAM_BOT_TOKEN"]["value"] == "" and got["TELEGRAM_BOT_TOKEN"]["is_set"] is True
+    # vacío = no cambiar; «-» = borrar
+    client.put("/api/settings", json={"TELEGRAM_BOT_TOKEN": "", "CAR_NAME": "Rayo"})
+    assert config.TELEGRAM_BOT_TOKEN == TOKEN
+    client.put("/api/settings", json={"TELEGRAM_BOT_TOKEN": "-"})
+    assert config.TELEGRAM_BOT_TOKEN == ""
+    assert {s["key"]: s for s in client.get("/api/settings").json()}["TELEGRAM_BOT_TOKEN"]["is_set"] is False
+
+
+@pytest.mark.parametrize("data", [{"TELEGRAM_BOT_TOKEN": "hola"}, {"TELEGRAM_CHAT_ID": "@yo"},
+                                  {"TELEGRAM_COMMANDS": "quizá"}])
+def test_telegram_no_valido_422(client, data):
+    assert client.put("/api/settings", json=data).status_code == 422
+
+
+def test_mensaje_de_prueba(client, monkeypatch):
+    import config, notify
+    sent = []
+    monkeypatch.setattr(notify, "notify", lambda t, *a, **k: sent.append(t) or True)
+    assert client.post("/api/telegram/test", json={}).status_code == 422          # sin token ni chat
+    client.put("/api/settings", json={"TELEGRAM_BOT_TOKEN": TOKEN, "TELEGRAM_CHAT_ID": "42"})
+    assert client.post("/api/telegram/test", content=b"{}").status_code == 415   # sin JSON: no
+    assert client.post("/api/telegram/test", json={}).status_code == 200 and "conectado" in sent[0]
+    monkeypatch.setattr(notify, "notify", lambda *a, **k: False)
+    assert client.post("/api/telegram/test", json={}).status_code == 502
