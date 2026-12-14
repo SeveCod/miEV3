@@ -254,6 +254,11 @@ function renderSettings(defs){
         const inp = document.createElement("input"); inp.id = "set_" + f.key; inp.name = f.key;
         inp.value = f.value ?? "";
         if (f.kind === "text") { inp.type = "text"; inp.maxLength = f.hi; }
+        else if (f.kind === "secret") {   // nunca llega del servidor: vacío = no cambiar
+          inp.type = "password"; inp.autocomplete = "off"; inp.spellcheck = false;
+          inp.placeholder = f.is_set ? "Guardado · escribe para cambiarlo" : "Sin configurar";
+        }
+        else if (f.kind === "chatid") { inp.type = "text"; inp.autocomplete = "off"; inp.placeholder = "Sin configurar"; }
         else { inp.type = "text"; inp.inputMode = "decimal"; inp.autocomplete = "off"; }
         wrap.append(inp);
       }
@@ -262,6 +267,19 @@ function renderSettings(defs){
       if (f.help) { const h = document.createElement("small"); h.textContent = f.help; row.append(h); }
       fs.append(row);
     });
+    if (g === "Telegram") {   // prueba con lo ya guardado
+      const t = document.createElement("button"); t.type = "button"; t.className = "btn"; t.id = "tgtest";
+      t.textContent = "Enviar mensaje de prueba";
+      t.onclick = async () => {
+        $("setmsg").textContent = "Enviando…";
+        try {
+          const r = await fetch("/api/telegram/test", {method:"POST", headers:{"Content-Type":"application/json"}, body:"{}"});
+          const b = await r.json().catch(() => ({}));
+          $("setmsg").textContent = r.ok ? "Mensaje enviado: míralo en Telegram." : (typeof b.detail === "string" ? b.detail : `Error ${r.status}`);
+        } catch { $("setmsg").textContent = "No se ha podido conectar con el servidor."; }
+      };
+      fs.append(t);
+    }
     box.append(fs);
   });
 }

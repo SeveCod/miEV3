@@ -26,7 +26,13 @@ class Conflict(Exception):
 
 
 def activo() -> bool:
-    return bool(config.TELEGRAM_COMMANDS and config.TELEGRAM_BOT_TOKEN and config.TELEGRAM_CHAT_ID)
+    return bool(config.TELEGRAM_COMMANDS == "1" and config.TELEGRAM_BOT_TOKEN and config.TELEGRAM_CHAT_ID)
+
+
+def _offset_key() -> str:
+    """Offset de getUpdates por bot (el id es la parte pública del token): cambiar de bot en
+    Ajustes no arrastra el del anterior."""
+    return "tg_offset:" + config.TELEGRAM_BOT_TOKEN.partition(":")[0]
 
 
 def _api(method: str, **params):
@@ -125,13 +131,14 @@ def handle(update: dict) -> str | None:
 def poll_once():
     """Una vuelta de getUpdates. El offset se guarda antes de contestar: un comando que falla no
     se repite en bucle. La primera vez se salta lo pendiente (mensajes de antes de arrancar)."""
-    offset = db.get_state("tg_offset")
+    key = _offset_key()
+    offset = db.get_state(key)
     if offset is None:
         pend = _api("getUpdates", offset=-1, timeout=0)
-        db.set_state("tg_offset", pend[-1]["update_id"] + 1 if pend else 0)
+        db.set_state(key, pend[-1]["update_id"] + 1 if pend else 0)
         return
     for u in _api("getUpdates", offset=int(offset), timeout=POLL_S, allowed_updates=["message"]):
-        db.set_state("tg_offset", u["update_id"] + 1)
+        db.set_state(key, u["update_id"] + 1)
         try:
             reply = handle(u)
         except Exception:
@@ -141,13 +148,26 @@ def poll_once():
             notify(reply, "INFO")
 
 
-def run():
+def _menu():
     try:   # menú de comandos en Telegram (best-effort)
         _api("setMyCommands", commands=[{"command": c, "description": d} for c, d in COMMANDS.items()])
     except Exception as e:
         logging.warning("No se pudo publicar el menú de comandos de Telegram: %s", type(e).__name__)
-    logging.info("Comandos de Telegram activos")
+
+
+def run():
+    """Bucle del hilo. Se activa o se para solo cuando cambian los ajustes (el colector los
+    recarga cada minuto), sin reiniciar."""
+    bot_id = None
     while True:
+        if not activo():
+            bot_id = None
+            time.sleep(60)
+            continue
+        if bot_id != _offset_key():
+            bot_id = _offset_key()
+            _menu()
+            logging.info("Comandos de Telegram activos")
         try:
             poll_once()
         except Conflict:

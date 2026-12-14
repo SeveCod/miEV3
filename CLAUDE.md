@@ -34,7 +34,8 @@ scripts/seed_demo.py  base de datos de demostración
 - **API del coche:** solo `update_all_vehicles_with_cached_state()`. **Nunca** forzar el refresco
   (gasta la 12 V y el cupo diario); intervalo mínimo de 30 min, y el ajuste lo hace cumplir.
 - **Ajustes:** un parámetro de negocio nuevo va en `config.py` (valor de .env) **y** en
-  `settings.FIELDS` con su rango. Los secretos solo en `.env`, nunca en `FIELDS`. El código lee
+  `settings.FIELDS` con su rango. Los secretos solo en `.env`, nunca en `FIELDS`; única excepción,
+  el token de Telegram (`kind="secret"`: `describe()` nunca lo devuelve, vacío = no cambiar). El código lee
   siempre `config.X` en tiempo de llamada (no `from config import X`), para que la recarga funcione.
 - **Panel:** cualquier texto que venga de ajustes o datos se pinta con `textContent`, no con
   `innerHTML`.
