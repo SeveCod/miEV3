@@ -130,8 +130,9 @@ la proyección de km al año.
   En ese caso se mantiene el estado anterior para no cerrar una carga en falso.
 - **Otros modelos y regiones:** solo se ha probado con Kia en Europa.
 - **Agente del V2C Trydan:** el endpoint y los campos dependen del firmware.
-- **Cargas que cruzan la medianoche:** en el recorrido diario se reparten entre los dos días; en el
-  histórico cuentan en el día en que terminan.
+- **Cargas que cruzan la medianoche:** en el recorrido diario se dibujan en los dos días, pero
+  cuentan (número, kWh y €) solo en el día en que terminan, igual que en el histórico, los
+  informes y la ficha de viaje.
 
 ## Cómo terminó cada carga
 

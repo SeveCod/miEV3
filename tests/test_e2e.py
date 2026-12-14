@@ -73,5 +73,11 @@ def test_panel_e_informe(server, browser, width, scheme):
     assert "Informe mensual" in page.text_content("#reptitle")
     assert not page.is_disabled("#repprint")
     assert page.evaluate("document.documentElement.scrollWidth - innerWidth") == 0
+
+    page.click("#repback")
+    page.locator(".fichab").first.click()   # ficha de viaje de un día del panel
+    page.locator("#reptrip").wait_for(state="visible")
+    sync_api.expect(page.locator("#reptitle")).to_contain_text("Viaje")   # espera al informe nuevo
+    assert page.evaluate("document.documentElement.scrollWidth - innerWidth") == 0
     assert errors == []
     ctx.close()

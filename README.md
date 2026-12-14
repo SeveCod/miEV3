@@ -25,9 +25,11 @@ o un mini PC. No hace falta tocar el coche ni instalar nada en él.
 | Consumo real (kWh/100 km) | Contador del coche calibrado con el % de batería |
 | Ahorro frente a combustión | Tu coste por km frente al de un coche de gasóleo o gasolina que tú defines |
 | Informes en PDF | Semanal, mensual o histórico: km, viajes, consumo, costes, ahorro y cargas |
+| Ficha de viaje | Las fechas que elijas (p. ej. una ida y vuelta): km, consumo, coste en luz y ahorro frente a combustión |
 | Personalización | Nombre, color de la carrocería (el panel toma su color), precios y consumos |
 | Viajes del día | Distancia, tiempo, velocidades (sin ruta dibujada) |
 | Avisos | Carga terminada, batería baja sin enchufar, coche sin datos y resumen semanal |
+| Comandos de Telegram | `/estado`, `/cargas`, `/viajes` y `/semana` en tu bot |
 | Cargador V2C Trydan (opcional) | Agente en casa que envía sus lecturas al panel |
 | Control de carga (opcional) | Pausa la carga si la casa consume mucho, leyendo Home Assistant: [docs/control-carga.md](docs/control-carga.md) |
 
@@ -116,14 +118,18 @@ limita los intentos en el proxy o con fail2ban.
 
 ### Informes en PDF
 
-Pulsa **📄 Informes**, elige **Semana**, **Mes** o **Histórico** y el periodo, y luego
+Pulsa **📄 Informes**, elige **Semana**, **Mes**, **Viaje** o **Histórico** y el periodo, y luego
 **Descargar PDF**. Se abre la ventana de impresión del navegador: elige «Guardar como PDF». En
 el móvil, «Compartir → Imprimir» o «Guardar como PDF», según el navegador. Cada informe trae:
 
 - km, viajes, horas al volante, consumo medio y energía consumida;
 - coste estimado en luz, lo que habría costado en gasóleo o gasolina, y el ahorro;
 - cargas del periodo (número, kWh y €) y el odómetro al principio y al final;
-- una gráfica y una tabla por día (semana y mes) o por mes (histórico), y la lista de viajes.
+- una gráfica y una tabla por día (semana, mes y viaje) o por mes (histórico), y la lista de viajes.
+
+**Ficha de viaje:** en **Viaje** eliges del primer al último día (hasta 92) y, si quieres, un
+nombre («Valencia–Sevilla»). También se abre con el botón **Ficha** de cada día del panel. Las
+cargas se valoran al precio de casa: si cargas en ruta, el coste real será mayor.
 
 ### Probarlo sin coche
 
@@ -140,6 +146,12 @@ DB_PATH=demo.db DASH_PASS=demo-miev3 venv/bin/python api.py          # http://12
   `topic`, `urgency` (`TODAY` o `INFO`), `text`, `event_id` (sirve para deduplicar) y la cabecera
   `X-Notify-Secret`.
 - Sin ninguno de los dos, los avisos solo quedan en el log (`pm2 logs miev3-collector`).
+
+**Comandos de Telegram:** con Telegram configurado, el bot contesta a `/estado` (batería,
+autonomía, carga), `/cargas` (las últimas 5), `/viajes` (km de los últimos 7 días), `/semana`
+(resumen) y `/ayuda`. Solo responde a tu `TELEGRAM_CHAT_ID` y lee la base de datos: nunca pide
+nada al coche. Telegram admite un solo programa leyendo cada bot: si este bot ya lo usa otro,
+pon `TELEGRAM_COMMANDS=0` (los avisos siguen llegando) o crea un bot solo para MiEV3.
 
 ## ⚠️ Login en Europa y límites de la API
 

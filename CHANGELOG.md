@@ -1,5 +1,16 @@
 # Cambios
 
+## 0.5.0-beta (2026-12-14)
+
+- **Comandos de Telegram:** el bot contesta a `/estado`, `/cargas`, `/viajes`, `/semana` y
+  `/ayuda`. Solo al chat de `TELEGRAM_CHAT_ID` y solo con lo guardado (nunca despierta el coche).
+  Corre dentro del colector; `TELEGRAM_COMMANDS=0` lo apaga si otro programa ya lee el bot.
+- **Ficha de viaje:** nueva pestaña **Viaje** en los informes, con las fechas que elijas y un
+  nombre opcional («Valencia–Sevilla»): km, consumo, coste en luz, lo que habría costado en
+  gasóleo o gasolina y el ahorro. Botón **Ficha** en cada día del panel. Sale en PDF como el resto.
+- **Cargas que cruzan medianoche:** cuentan en un solo día (el de fin) también en el recorrido
+  diario; antes el panel sumaba la carga en los dos días. `/api/sessions` trae ese `day`.
+
 ## 0.4.7-beta (2026-11-23)
 
 - **Cómo terminó cada carga** (idea de un usuario de la beta): el aviso de «Carga terminada» y

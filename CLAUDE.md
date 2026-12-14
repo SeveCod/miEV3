@@ -10,7 +10,8 @@ web con el color del coche. Uso: `README.md`. Conexión y API: `docs/conectar-ap
 
 ```
 main.py            colector: coche cada KIA_INTERVAL_MIN (≥ 30), viajes a las 23:45, resumen el domingo a las 20:00
-api.py             FastAPI en 127.0.0.1:$API_PORT; panel y /api/* con HTTP Basic; /ingest/v2c con X-Token
+api.py             FastAPI en 127.0.0.1:$API_PORT; panel y /api/* con HTTP Basic; /ingest/v2c con X-Token;
+                   /api/report también con period=trip (ficha de viaje, fechas libres)
 stats.py           cálculos sin HTTP (consumo calibrado, costes, aggregate, period_totals): panel,
                    informes y resumen semanal usan los mismos
 settings.py        ajustes editables (tabla settings) superpuestos a config; load() en cada vuelta del colector;
@@ -21,6 +22,8 @@ control.py         opcional: pausa/reanuda la carga según el consumo de la casa
                    (única excepción a «solo caché»: órdenes start/stop_charge, nunca en bucle)
 collectors/kia.py  hyundai_kia_connect_api, solo estado en caché
 notify.py          Telegram directo → webhook → solo log
+bot.py             comandos de Telegram (/estado, /cargas, /viajes, /semana): hilo del colector con
+                   getUpdates; solo el chat del dueño y solo lectura de la BD (TELEGRAM_COMMANDS=0 lo apaga)
 db.py              esquema SQLite y migraciones idempotentes
 static/index.html  panel e informes (HTML + CSS); static/app.js su JS (sin compilación, Chart.js por CDN con SRI); PDF = imprimir del navegador
 scripts/seed_demo.py  base de datos de demostración
