@@ -7,6 +7,10 @@
   valida su forma. Botón **Enviar mensaje de prueba**. Los comandos se activan o se paran solos
   al cambiar estos ajustes.
 - Esta versión incluye todo lo de la 0.5.0-beta, que no llegó a publicarse como release.
+- `/cargas`: una carga que cruza medianoche muestra la fecha de inicio y la de fin.
+- Docs: Telegram en el panel (lo guardado manda sobre `.env`; «-» también anula el de `.env`;
+  un bot por programa), formato completo del webhook (incluida la urgencia `CRITICAL`) y
+  `PORTAL_TOKEN` para quien ponga el panel detrás de un proxy que ya autentica.
 
 ## 0.5.0-beta (2026-12-14)
 

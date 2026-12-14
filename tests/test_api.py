@@ -193,7 +193,7 @@ def anon(client):
 
 
 def test_token_del_portal_entra_sin_contrasena(anon, monkeypatch):
-    """nginx reenvía X-Portal-Token solo si cf-access-gate validó el JWT de Cloudflare Access."""
+    """El proxy (p. ej. con Cloudflare Access) reenvía X-Portal-Token solo si ya autenticó."""
     import config
     monkeypatch.setattr(config, "PORTAL_TOKEN", PORTAL)
     assert anon.get("/api/status", headers={"X-Portal-Token": PORTAL}).status_code == 200

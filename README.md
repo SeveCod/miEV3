@@ -97,7 +97,9 @@ La API escucha solo en `127.0.0.1:8090`. Tienes dos maneras de abrirla:
   }
   ```
   Si añades contraseña también en el proxy, deja `/ingest/v2c` fuera: el agente del Trydan se
-  identifica con su propio token.
+  identifica con su propio token. Si tu proxy ya autentica (p. ej. Cloudflare Access), puedes
+  ahorrarte la contraseña del panel con `PORTAL_TOKEN` ([ajustes](docs/ajustes.md#solo-en-env)).
+  MiEV3 no limita los intentos de contraseña: usa una larga o limita en el proxy.
 
 Usuario y contraseña: `DASH_USER` y `DASH_PASS` del `.env`. La contraseña necesita al menos 8
 caracteres, sin ñ ni tildes (el acceso HTTP Basic no las admite); si no cumple, el panel no deja
@@ -142,11 +144,13 @@ DB_PATH=demo.db DASH_PASS=demo-miev3 venv/bin/python api.py          # http://12
 
 - **Telegram** (lo más fácil): crea un bot con @BotFather, escríbele algo y saca tu chat_id de
   `https://api.telegram.org/bot<TOKEN>/getUpdates`. Pon el token y el chat_id en **⚙ Ajustes →
-  Telegram** (o en `.env`: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`) y pulsa **Enviar mensaje de
-  prueba**. El token no se vuelve a mostrar en el panel.
+  Telegram** (o en `.env`: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`), **guarda** y pulsa **Enviar
+  mensaje de prueba**. El token no se vuelve a mostrar en el panel.
 - **Webhook propio:** si no hay Telegram y `NOTIFY_URL` tiene valor, se hace un POST JSON con
-  `topic`, `urgency` (`TODAY` o `INFO`), `text`, `event_id` (sirve para deduplicar) y la cabecera
-  `X-Notify-Secret`.
+  `topic` (`coche`), `urgency` (`CRITICAL` si hay que actuar ya, `TODAY` o `INFO`), `text`
+  (escapado en HTML), `parse_mode` (`HTML`), `event_id` (sirve para deduplicar; puede ser `null`),
+  `source` (`miev3`) y `dry_run` (`NOTIFY_DRY_RUN=1`), con la cabecera `X-Notify-Secret`. Se da por
+  entregado con un 200.
 - Sin ninguno de los dos, los avisos solo quedan en el log (`pm2 logs miev3-collector`).
 
 **Comandos de Telegram:** con Telegram configurado, el bot contesta a `/estado` (batería,
@@ -185,12 +189,14 @@ en el panel cuando llegan datos.
 ## Privacidad
 
 - Tus datos se quedan en tu máquina, en `miev3.db` (SQLite), ubicaciones incluidas. El servidor
-  solo habla con la nube del fabricante (para leer el coche) y con el canal de avisos que
-  configures.
+  solo habla con la nube del fabricante (para leer el coche), con el canal de avisos que
+  configures y, si activas el control de carga, con tu Home Assistant. Si pones el token de
+  Telegram en el panel, se guarda en `miev3.db` (por eso la base de datos es solo tuya: permisos 600).
 - **Lo que carga tu navegador al abrir el panel:** la tipografía de Google Fonts y la librería de
   gráficas Chart.js desde cdnjs. Esos servicios ven tu IP, no tus datos. El enlace «Ver en mapa»
   abre Google Maps con la posición del coche solo si lo pulsas.
-- Los avisos de carga por Telegram incluyen las coordenadas si no has definido tu casa.
+- Los avisos de carga (Telegram o webhook) incluyen las coordenadas de las cargas fuera de casa,
+  o de todas si no has definido tu casa.
 - `.env` y `*.db` están en `.gitignore`.
 - Para la foto del coche en la cabecera, deja tu imagen en `static/img/car.webp`. Sin ella, el
   hueco no aparece.
@@ -204,7 +210,9 @@ git pull
 pm2 restart miev3-api miev3-collector
 ```
 
-La base de datos se actualiza sola al arrancar. Antes de actualizar, conviene hacer una copia
+La base de datos se actualiza sola al arrancar. **Desde la 0.5:** si tienes Telegram, el bot
+empieza a contestar comandos. Si ese bot ya lo lee otro programa, pon `TELEGRAM_COMMANDS=0` en
+`.env` (o «Contestar a comandos: No» en Ajustes) antes de reiniciar ([detalle](docs/ajustes.md#telegram-panel-o-env)). Antes de actualizar, conviene hacer una copia
 (abajo). Qué cambia en cada versión: [CHANGELOG.md](CHANGELOG.md). Tu configuración vive en `.env`
 y en la base de datos, no en ficheros del repositorio, así que `git pull` no choca con ella.
 

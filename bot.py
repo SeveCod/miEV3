@@ -83,7 +83,8 @@ def cargas(n: int = 5) -> str:
     for c in rows:
         a, b = _local(c["start_ts"]), _local(c["end_ts"])
         why = {"unplugged": " 🔌", "stopped": " ⚠️"}.get(c["end_reason"], "")
-        out.append(f"{b:%d/%m} {a:%H:%M}–{b:%H:%M} · {_n(c['soc_start'])} → {_n(c['soc_end'])} %{why} · "
+        cuando = f"{a:%d/%m %H:%M}–{b:%H:%M}" if a.date() == b.date() else f"{a:%d/%m %H:%M}–{b:%d/%m %H:%M}"
+        out.append(f"{cuando} · {_n(c['soc_start'])} → {_n(c['soc_end'])} %{why} · "
                    f"{_n(c['kwh_meter'] if c['kwh_meter'] is not None else c['kwh_est'], 1)} kWh · {_n(c['cost_eur'], 2)} €")
     if any(c["end_reason"] in ("unplugged", "stopped") for c in rows):
         out.append("🔌 desenchufado antes del límite · ⚠️ se paró enchufado antes del límite")
@@ -172,7 +173,8 @@ def run():
             poll_once()
         except Conflict:
             logging.warning("Otro programa lee este bot de Telegram: sin comandos. Si es a propósito, "
-                            "pon TELEGRAM_COMMANDS=0 en .env (los avisos siguen llegando).")
+                            "pon «Contestar a comandos: No» en ⚙ Ajustes → Telegram (los avisos "
+                            "siguen llegando).")
             time.sleep(CONFLICT_S)
         except Exception as e:
             # Sin el texto de la excepción: la URL lleva el token
