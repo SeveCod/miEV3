@@ -31,8 +31,11 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install "pip-audit>=2.7,<3" "uv>=0.5,<1"
-      # El lock tiene que corresponder a requirements.txt (si no, se regenera con scripts/lock.sh)
+      # El lock tiene que corresponder a requirements.txt (si no, se regenera con scripts/lock.sh).
+      # Se parte del lock actual para conservar sus versiones: resolviendo desde cero, el job
+      # fallaba cada vez que una librería publicaba versión, aunque requirements.txt no cambiara.
       - run: |
+          cp requirements.lock /tmp/lock.check
           LOCK_OUT=/tmp/lock.check ./scripts/lock.sh -q
           diff requirements.lock /tmp/lock.check
       - run: pip-audit --require-hashes -r requirements.lock
